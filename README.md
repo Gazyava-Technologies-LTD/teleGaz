@@ -14,15 +14,19 @@ The interface is in Russian. The desktop app uses Rust, GPUI and CPU inference. 
 
 ## Get started
 
-[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest) and check the archive against `SHA256SUMS.txt`. The portable builds target **ARM64**. For other CPU architectures, see [Build and run](#build-and-run).
+[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against `SHA256SUMS.txt`. Each release archive is portable and comes without model weights.
 
-| System | Extract and launch | Data folder |
-| --- | --- | --- |
-| Windows 11 on Arm | Windows ZIP → `teleGaz.exe` | Beside the executable |
-| macOS on Apple silicon | macOS ZIP → `teleGaz.app` | `~/Library/Application Support/teleGaz` |
-| Linux ARM64 | Linux tar.gz → `./teleGaz` | Beside the executable |
+| System | Choose `x64` for | Choose `arm64` for | After extraction |
+| --- | --- | --- | --- |
+| Windows | Intel or AMD x64 PCs | Windows 11 on Arm | Run `teleGaz.exe` |
+| macOS | Intel Macs | Macs with Apple silicon | Open `teleGaz.app` |
+| Linux | `x86_64` | `aarch64` | Run `./teleGaz` |
 
-Use a writable directory on Windows and Linux. The Windows executable is unsigned. The macOS app has an ad hoc signature and has not been notarized by Apple, so macOS may block its first launch. The Linux build targets Ubuntu 24.04 with a graphical session, Vulkan, fontconfig and ALSA. The archive includes the runner's shared library list.
+Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. For example, on a Windows 11 PC with an AMD Ryzen processor, choose `teleGaz-1.1.0-Windows-x64.zip` for version 1.1.0.
+
+On Windows and Linux, extract to a writable folder. The app keeps its data beside the executable. On macOS, data goes in `~/Library/Application Support/teleGaz`.
+
+The Windows executables are unsigned. The macOS apps have ad hoc signatures and have not been notarized by Apple, so macOS may block the first launch. Both Linux builds target Ubuntu 24.04 with a graphical session, Vulkan, fontconfig and ALSA. Each Linux archive lists the linked libraries in `runtime-libraries.txt`.
 
 1. On first launch, open **Модели** and start with **TinyASR INT4**. Click **Скачать** to see the source and download size. Click **Начать загрузку** to confirm.
 2. Select the spoken language. Drop one file onto the window, press **Ctrl+O** to browse or **Ctrl+R** to record. Press **Ctrl+R** again to stop and transcribe.
