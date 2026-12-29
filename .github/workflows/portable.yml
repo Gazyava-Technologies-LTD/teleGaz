@@ -52,7 +52,7 @@ jobs:
             runner: ubuntu-24.04-arm
             triple: aarch64-unknown-linux-gnu
           - os: macOS
-            runner: macos-15
+            runner: macos-26
             triple: aarch64-apple-darwin
           - os: Windows
             runner: windows-11-arm
@@ -150,10 +150,15 @@ jobs:
               app="$name/teleGaz.app"
               mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" teleGaz.iconset
               cp target/release/teleGaz "$app/Contents/MacOS/teleGaz"
-              lipo -verify_arch arm64 "$app/Contents/MacOS/teleGaz"
+              test "$(lipo -archs "$app/Contents/MacOS/teleGaz")" = arm64
               sed "s/@VERSION@/$version/g" assets/Info.plist > "$app/Contents/Info.plist"
               plutil -lint "$app/Contents/Info.plist"
-              png=$(jq -r 'select(.reason == "build-script-executed" and (.out_dir | test("/telegaz-[a-f0-9]+/out$"))) | .out_dir' build.jsonl)/retina.png
+              # Cargo has used several layouts for the build hash. Read the
+              # reported output directories and select our actual icon.
+              png=$(jq -r 'select(.reason == "build-script-executed") | .out_dir' build.jsonl |
+                while IFS= read -r dir; do
+                  if [ -f "$dir/retina.png" ]; then echo "$dir/retina.png"; fi
+                done)
               test -s "$png"
               for side in 16 32 128 256 512; do
                 sips -z "$side" "$side" "$png" --out "teleGaz.iconset/icon_${side}x${side}.png" >/dev/null
