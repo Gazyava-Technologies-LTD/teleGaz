@@ -1001,9 +1001,14 @@ impl TinyPar {
 mod tests {
     use super::*;
 
+    // teleGaz: make the upstream optional fixture independent of any developer's home.
+    fn example_path() -> std::path::PathBuf {
+        std::env::var_os("TINYASR_TEST_TPAR").map(Into::into).unwrap_or_default()
+    }
+
     #[test]
     fn tpar4_load_and_predict() {
-        let p = "/home/uriel/projects/voice/tinypar_v5_q4g64.tpar";
+        let p = example_path();
         let Ok(bytes) = std::fs::read(p) else { return };
         let m = TinyPar::from_bytes(&bytes).expect("load TPAR4");
         assert_eq!(m.lang_id("en"), m.lang_id("en-US"));
@@ -1046,7 +1051,7 @@ mod tests {
         bad_sc.resize(bad_sc.len() + 2048, 0);
         assert!(TinyPar::from_bytes(&bad_sc).is_err());
         // Truncated real file
-        if let Ok(bytes) = std::fs::read("/home/uriel/projects/voice/tinypar_v5_q4g64.tpar") {
+        if let Ok(bytes) = std::fs::read(example_path()) {
             assert!(TinyPar::from_bytes(&bytes[..bytes.len() - 10]).is_err());
             assert!(TinyPar::from_bytes(&bytes[..100]).is_err());
         }
@@ -1054,7 +1059,7 @@ mod tests {
 
     #[test]
     fn never_breaks_mid_sentence_across_pieces() {
-        let p = "/home/uriel/projects/voice/tinypar_v5_q4g64.tpar";
+        let p = example_path();
         let Ok(bytes) = std::fs::read(p) else { return };
         let m = TinyPar::from_bytes(&bytes).expect("load TPAR4");
         let mk = |s: &str| -> Vec<Word> {

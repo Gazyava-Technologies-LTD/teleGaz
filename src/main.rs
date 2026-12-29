@@ -18,6 +18,13 @@ use std::path::PathBuf;
 fn root() -> PathBuf {
     let exe = std::env::current_exe().expect("Не удалось определить путь teleGaz");
     let base = exe.parent().unwrap();
+    // Содержимое подписанного .app не меняем. Каталог данных лежит рядом.
+    #[cfg(target_os = "macos")]
+    if base.ends_with("teleGaz.app/Contents/MacOS")
+        && let Some(root) = base.ancestors().nth(3)
+    {
+        return root.to_owned();
+    }
     // Сборка из клона и портативный exe не ищут модели в посторонних
     // каталогах. Исключения — только наша структура Cargo и папка source.
     if base.join("models").is_dir() {

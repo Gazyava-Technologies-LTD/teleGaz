@@ -37,3 +37,20 @@ target/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Clip exports and personal notes should stay outside the source tree.
+/exports/
+*.txt
+!licenses/*.txt
+*.vtt
+*.aac
+*.webm
+*.mkv
+*.mov
+*.m4v
+*.wma
+*.caf
+*.aiff
+*.mpga
+*.tmp
+/dist/

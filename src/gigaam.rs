@@ -18,7 +18,11 @@ pub fn name(id: &str) -> Option<&'static str> {
     GIGA.iter().find(|row| row.0 == id).map(|row| row.1)
 }
 fn python(dir: &Path) -> PathBuf {
-    dir.join("gigaam-env/Scripts/python.exe")
+    dir.join(if cfg!(windows) {
+        "gigaam-env/Scripts/python.exe"
+    } else {
+        "gigaam-env/bin/python"
+    })
 }
 pub fn ready(dir: &Path, id: &str) -> bool {
     let root = dir.join(id);
@@ -137,7 +141,7 @@ pub fn install(
     mut progress: impl FnMut(u64, u64) -> bool,
 ) -> Result<(), String> {
     name(id).ok_or("Модель не входит в каталог")?;
-    let uv = Path::new("uv.exe");
+    let uv = Path::new(if cfg!(windows) { "uv.exe" } else { "uv" });
     let env = dir.join("gigaam-env");
     if !python(dir).is_file() {
         let mut cmd = process(uv);
@@ -147,7 +151,11 @@ pub fn install(
     // Фиксируем ревизию, API и версии CPU-колёс. Системный Python не меняется.
     if !env.join("installed-v1").is_file() {
         let mut cmd = process(uv);
-        cmd.args(["pip","install","--python"]).arg(python(dir)).args(["--torch-backend","cpu","torch==2.8.0","torchaudio==2.8.0",
+        cmd.args(["pip", "install", "--python"]).arg(python(dir));
+        if !cfg!(target_os = "macos") {
+            cmd.args(["--torch-backend", "cpu"]);
+        }
+        cmd.args(["torch==2.8.0","torchaudio==2.8.0",
         "https://github.com/salute-developers/GigaAM/archive/323ca6982c2238f9a7dd728e769dce09e1bcb908.zip"]);
         execute(cmd, &[], |_| progress(0, 0))?;
         std::fs::write(env.join("installed-v1"), "1").map_err(|e| e.to_string())?;

@@ -600,7 +600,9 @@ impl Studio {
         {
             return;
         }
-        if matches!(c, Open | Mic | Run) && !self.model_ready(self.mode, cx) {
+        if (matches!(c, Open | Run) || (c == Mic && self.recorder.is_none()))
+            && !self.model_ready(self.mode, cx)
+        {
             return;
         }
         match c {
