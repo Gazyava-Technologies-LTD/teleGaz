@@ -1,0 +1,62 @@
+[package]
+name = "telegaz"
+version = "1.0.0"
+edition = "2024"
+default-run = "teleGaz"
+license = "AGPL-3.0-only"
+publish = false
+description = "Native speech-to-text studio for TinyASR, built with Rust and GPUI"
+repository = "https://github.com/Gazyava-Technologies-LTD/teleGaz"
+readme = "README.md"
+
+[[bin]]
+name = "teleGaz"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:telegaz-whisper", "dep:ureq", "dep:flate2"]
+
+[dependencies]
+tinyasr = { path = "vendor/tinyasr" }
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+sha2 = "0.11"
+sha1 = "0.11"
+hex = "0.4"
+gpui = {version="=0.3.0", optional=true}
+gpui_platform = {version="=0.3.0", optional=true}
+telegaz-whisper = {path="whisper",optional=true}
+ureq = {version="3.6.0",optional=true}
+flate2 = {version="1",optional=true}
+cpal = "=0.15.3"
+symphonia = { version = "0.5.5", default-features = false, features = ["aac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+ogg = "=0.9.2"
+opus-decoder = "=0.1.1"
+hound = "3.5.1"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6.2"
+windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
+
+[build-dependencies]
+embed-resource = "3"
+resvg = {version="0.49",default-features=false}
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 2
+debug = 0
+incremental = false
+
+[profile.release.package.tinyasr]
+opt-level = 3
+codegen-units = 1
+
+
+[profile.release.package.candle-transformers]
+opt-level = 1
+codegen-units = 64

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="186" viewBox="0 0 1280 186" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="name">
+<title id="name">Eight teleGaz themes with matching speaker icons</title>
+<defs>
+<linearGradient id="slate" x2="1" y2=".5"><stop stop-color="#272027"/><stop offset=".43" stop-color="#171a20"/><stop offset="1" stop-color="#10181e"/></linearGradient>
+<linearGradient id="signal"><stop stop-color="#ffab82"/><stop offset=".6" stop-color="#ff876e"/><stop offset=".602" stop-color="#75ddc8"/><stop offset="1" stop-color="#3d7d84"/></linearGradient>
+<linearGradient id="plate" x2=".6" y2="1"><stop stop-color="#472b28"/><stop offset="1" stop-color="#241b20"/></linearGradient>
+</defs>
+<rect width="1280" height="186" rx="22" fill="url(#slate)"/>
+<g transform="translate(80 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#29282d" stroke="#ff9978" stroke-opacity=".46" stroke-width="2.6"/><g fill="#ff9978"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#ff9978" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#ff9978" text-anchor="middle">Carbon</text>
+</g>
+<g transform="translate(240 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#374558" stroke="#91c3ff" stroke-opacity=".46" stroke-width="2.6"/><g fill="#91c3ff"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#91c3ff" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#91c3ff" text-anchor="middle">Graphite</text>
+</g>
+<g transform="translate(400 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#183841" stroke="#56e1df" stroke-opacity=".46" stroke-width="2.6"/><g fill="#56e1df"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#56e1df" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#56e1df" text-anchor="middle">Laguna</text>
+</g>
+<g transform="translate(560 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#392c51" stroke="#c3a0ff" stroke-opacity=".46" stroke-width="2.6"/><g fill="#c3a0ff"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#c3a0ff" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#c3a0ff" text-anchor="middle">Orchid</text>
+</g>
+<g transform="translate(720 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#203e31" stroke="#83dfae" stroke-opacity=".46" stroke-width="2.6"/><g fill="#83dfae"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#83dfae" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#83dfae" text-anchor="middle">Mint</text>
+</g>
+<g transform="translate(880 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#3e301e" stroke="#ffca70" stroke-opacity=".46" stroke-width="2.6"/><g fill="#ffca70"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#ffca70" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#ffca70" text-anchor="middle">Amber</text>
+</g>
+<g transform="translate(1040 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#412836" stroke="#ff99bc" stroke-opacity=".46" stroke-width="2.6"/><g fill="#ff99bc"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#ff99bc" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#ff99bc" text-anchor="middle">Sakura</text>
+</g>
+<g transform="translate(1200 0)">
+<g transform="translate(-47 23) scale(.735)"><rect x="1" y="1" width="126" height="126" rx="26" fill="#243259" stroke="#98a9ff" stroke-opacity=".46" stroke-width="2.6"/><g fill="#98a9ff"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#98a9ff" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g></g>
+<text x="0" y="155" font-size="22" font-weight="600" fill="#98a9ff" text-anchor="middle">Midnight</text>
+</g>
+</svg>

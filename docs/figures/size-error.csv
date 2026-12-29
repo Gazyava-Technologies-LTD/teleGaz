@@ -1,0 +1,26 @@
+model,category,download_mb,approximate,average_wer_percent,average_cer_percent,benchmarks,relative_wer
+Telegram (tinyasr),tinyasr,34,true,12.31,5.37,209,1.00000
+Google (MLKit Basic),device,50,true,16.51,9.65,80,1.34119
+Apple (Speech),device,182,true,29.48,10.76,70,2.39480
+Apple (Dictation),device,540,true,17.42,10.16,114,1.41511
+Moonshine,device,120,true,18.18,11.63,31,1.47685
+Whisper Tiny,device,78,false,100.36,57.7,197,8.15272
+Whisper Base,device,148,false,81.21,46.84,197,6.59708
+Whisper Small,device,488,false,60.24,35.23,197,4.89358
+OWSM v4 Base,device,408,false,70.06,31.69,206,5.69131
+Whisper Large v3,open,3100,false,33.82,19.51,197,2.74736
+Whisper Large v3 Turbo,open,1600,false,41.77,26.73,197,3.39318
+Cohere Transcribe 2,open,4000,false,5.95,3.44,60,0.48335
+Cohere Transcribe 2 Nano,open,900,false,8.05,4.66,60,0.65394
+Parakeet TDT 0.6B v3,open,1200,false,12.62,4.76,82,1.02518
+omniASR-LLM-7B,open,29100,false,14.31,5.66,209,1.16247
+omniASR-CTC-300M,open,600,false,34.49,14.07,209,2.80179
+Qwen3-ASR 1.7B,open,3500,false,14.09,6.2,105,1.14460
+Qwen3-ASR 0.6B,open,1200,false,22.1,9.55,105,1.79529
+GigaAM Multi v2,open,1500,false,5.46,2.17,66,0.44354
+OWSM v4 Small,open,1500,false,54.75,23.79,206,4.44760
+OWSM v4 Medium,open,3900,false,47.44,21.91,206,3.85378
+SenseVoice-Small,open,470,false,10.63,8.83,20,0.86353
+Google Chirp 3,api,,,11.91,6.3,193,0.96751
+MAI Transcribe 2.5,api,,,8.24,3.51,184,0.66937
+Voxtral Small Transcribe 3,api,,,30.46,20.09,209,2.47441

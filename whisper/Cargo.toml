@@ -1,0 +1,23 @@
+[package]
+name = "telegaz-whisper"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+[dependencies]
+candle-core = { version = "=0.11.1", default-features = false }
+candle-nn = { version = "=0.11.1", default-features = false }
+candle-transformers = { version = "=0.11.1", default-features = false }
+serde_json = "1"
+tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
+
+[dev-dependencies]
+hound = "3.5.1"
+
+[profile.release]
+opt-level = 2
+debug = 0
+
+[profile.release.package.candle-transformers]
+opt-level = 1
+codegen-units = 64

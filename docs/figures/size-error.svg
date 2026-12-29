@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="858" viewBox="0 0 1280 858" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="title description">
+<title id="title">Word error rate by download size</title>
+<desc id="description">Multilingual averages from the TinyASR benchmark. The reference is TinyASR, about 34 MB with an average word error rate of 12.31%. Each model covers a different selection of benchmarks. Cloud services share the vertical scale.</desc>
+<defs><linearGradient id="panel" x1="0" x2="1" y1="0" y2="0.5"><stop stop-color="#251e22"/><stop offset="0.39" stop-color="#171a20"/><stop offset="1" stop-color="#15181e"/></linearGradient></defs>
+<rect x="0" y="0" width="1280" height="858" rx="22" fill="url(#panel)"/>
+<rect x="42" y="34.5" width="3.8" height="7" rx="1.9" fill="#ff9978"/>
+<rect x="48" y="30.5" width="3.8" height="15" rx="1.9" fill="#ff9978"/>
+<rect x="54" y="26.5" width="3.8" height="23" rx="1.9" fill="#ff9978"/>
+<rect x="60" y="32.5" width="3.8" height="11" rx="1.9" fill="#ff9978"/>
+<rect x="66" y="28.5" width="3.8" height="19" rx="1.9" fill="#ff9978"/>
+<rect x="72" y="34.5" width="3.8" height="7" rx="1.9" fill="#ff9978"/>
+<text x="91" y="44" fill="#ff9978" font-size="16" font-weight="700" text-anchor="start" letter-spacing="1.7">TINYASR   /   MULTILINGUAL BENCHMARK</text>
+<text x="40" y="98" fill="#f3f5fa" font-size="40" font-weight="700" text-anchor="start">Word error rate by download size</text>
+<text x="42" y="136" fill="#b6bfce" font-size="20" font-weight="400" text-anchor="start">The dashed line marks TinyASR at 1×. Higher points mean lower average word error rates.</text>
+<circle cx="818" cy="83" r="8" fill="#16191f"/>
+<circle cx="818" cy="83" r="6" fill="#93bfff"/>
+<text x="835" y="89" fill="#dde4ee" font-size="19" font-weight="400" text-anchor="start">On-device</text>
+<path d="M978 74 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+<text x="995" y="89" fill="#dde4ee" font-size="19" font-weight="400" text-anchor="start">Open weights</text>
+<rect x="1161" y="76" width="14" height="14" rx="3" fill="#d3c3ff"/>
+<text x="1185" y="89" fill="#dde4ee" font-size="19" font-weight="400" text-anchor="start">API</text>
+<rect x="1020" y="169" width="224" height="569" rx="13" fill="#20232c"/>
+<text x="1040" y="192" fill="#d3c3ff" font-size="19" font-weight="700" text-anchor="start">Cloud APIs</text>
+<text x="1040" y="214" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="start">No download</text>
+<path d="M105 178 L105 738" stroke="#303640" stroke-width="1"/>
+<text x="105" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">25 MB</text>
+<path d="M191 178 L191 738" stroke="#303640" stroke-width="1"/>
+<text x="191" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">50 MB</text>
+<path d="M276 178 L276 738" stroke="#303640" stroke-width="1"/>
+<text x="276" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">100 MB</text>
+<path d="M362 178 L362 738" stroke="#303640" stroke-width="1"/>
+<text x="362" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">200 MB</text>
+<path d="M475 178 L475 738" stroke="#303640" stroke-width="1"/>
+<text x="475" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">500 MB</text>
+<path d="M561 178 L561 738" stroke="#303640" stroke-width="1"/>
+<text x="561" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">1 GB</text>
+<path d="M646 178 L646 738" stroke="#303640" stroke-width="1"/>
+<text x="646" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">2 GB</text>
+<path d="M760 178 L760 738" stroke="#303640" stroke-width="1"/>
+<text x="760" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">5 GB</text>
+<path d="M845 178 L845 738" stroke="#303640" stroke-width="1"/>
+<text x="845" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">10 GB</text>
+<path d="M981 178 L981 738" stroke="#303640" stroke-width="1"/>
+<text x="981" y="769" fill="#b6bfce" font-size="17" font-weight="400" text-anchor="middle">30 GB</text>
+<path d="M92 224 L1240 224" stroke="#353c48" stroke-width="1.2"/>
+<text x="69" y="231" fill="#b6bfce" font-size="20" font-weight="700" text-anchor="end">0.5×</text>
+<path d="M92 342 L1056 342" stroke="#bd735c" stroke-width="1.8" stroke-dasharray="8 6"/>
+<text x="69" y="349" fill="#ff9978" font-size="20" font-weight="700" text-anchor="end">1×</text>
+<path d="M92 460 L1240 460" stroke="#353c48" stroke-width="1.2"/>
+<text x="69" y="467" fill="#b6bfce" font-size="20" font-weight="700" text-anchor="end">2×</text>
+<path d="M92 578 L1240 578" stroke="#353c48" stroke-width="1.2"/>
+<text x="69" y="585" fill="#b6bfce" font-size="20" font-weight="700" text-anchor="end">4×</text>
+<path d="M92 696 L1240 696" stroke="#353c48" stroke-width="1.2"/>
+<text x="69" y="703" fill="#b6bfce" font-size="20" font-weight="700" text-anchor="end">8×</text>
+<g><title>Telegram (tinyasr) / ~34 MB / 12.31% WER / 1.00× / 209 benchmarks</title>
+<text x="131" y="280" fill="#ff9978" font-size="29" font-weight="700" text-anchor="start">TinyASR</text>
+<text x="131" y="310" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">~34 MB   /   12.31% WER</text>
+<circle cx="143" cy="342" r="16" fill="#603b32"/>
+<circle cx="143" cy="342" r="10" fill="#ff9978"/>
+<circle cx="143" cy="342" r="4" fill="#532c22"/>
+</g>
+<g><title>Google (MLKit Basic) / ~50 MB / 16.51% WER / 1.34× / 80 benchmarks</title>
+<text x="179" y="421" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="middle">Google ML Kit</text>
+<circle cx="191" cy="392" r="8" fill="#16191f"/>
+<circle cx="191" cy="392" r="6" fill="#93bfff"/>
+</g>
+<g><title>Apple (Speech) / ~182 MB / 29.48% WER / 2.39× / 70 benchmarks</title>
+<text x="335" y="497" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">Apple Speech</text>
+<circle cx="350" cy="491" r="8" fill="#16191f"/>
+<circle cx="350" cy="491" r="6" fill="#93bfff"/>
+</g>
+<g><title>Apple (Dictation) / ~540 MB / 17.42% WER / 1.42× / 114 benchmarks</title>
+<text x="470" y="407" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">Apple Dictation</text>
+<circle cx="485" cy="401" r="8" fill="#16191f"/>
+<circle cx="485" cy="401" r="6" fill="#93bfff"/>
+</g>
+<g><title>Moonshine / ~120 MB / 18.18% WER / 1.48× / 31 benchmarks</title>
+<text x="305" y="440" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="middle">Moonshine</text>
+<circle cx="299" cy="408" r="8" fill="#16191f"/>
+<circle cx="299" cy="408" r="6" fill="#93bfff"/>
+</g>
+<g><title>Whisper Tiny / 78 MB / 100.36% WER / 8.15× / 197 benchmarks</title>
+<text x="231" y="705" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">Whisper Tiny</text>
+<circle cx="246" cy="699" r="8" fill="#16191f"/>
+<circle cx="246" cy="699" r="6" fill="#93bfff"/>
+</g>
+<g><title>Whisper Base / 148 MB / 81.21% WER / 6.60× / 197 benchmarks</title>
+<text x="310" y="669" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">Whisper Base</text>
+<circle cx="325" cy="663" r="8" fill="#16191f"/>
+<circle cx="325" cy="663" r="6" fill="#93bfff"/>
+</g>
+<g><title>Whisper Small / 488 MB / 60.24% WER / 4.89× / 197 benchmarks</title>
+<text x="457" y="618" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">Whisper Small</text>
+<circle cx="472" cy="612" r="8" fill="#16191f"/>
+<circle cx="472" cy="612" r="6" fill="#93bfff"/>
+</g>
+<g><title>OWSM v4 Base / 408 MB / 70.06% WER / 5.69× / 206 benchmarks</title>
+<text x="465" y="644" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">OWSM Base</text>
+<circle cx="450" cy="638" r="8" fill="#16191f"/>
+<circle cx="450" cy="638" r="6" fill="#93bfff"/>
+</g>
+<g><title>Whisper Large v3 / 3100 MB / 33.82% WER / 2.75× / 197 benchmarks</title>
+<text x="716" y="520" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">Whisper Large v3</text>
+<path d="M701 505 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Whisper Large v3 Turbo / 1600 MB / 41.77% WER / 3.39× / 197 benchmarks</title>
+<text x="604" y="556" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">Whisper v3 Turbo</text>
+<path d="M619 541 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Cohere Transcribe 2 / 4000 MB / 5.95% WER / 0.48× / 60 benchmarks</title>
+<text x="747" y="224" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">Cohere Transcribe 2</text>
+<path d="M732 209 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Cohere Transcribe 2 Nano / 900 MB / 8.05% WER / 0.65× / 60 benchmarks</title>
+<text x="563" y="276" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">Cohere Transcribe 2 Nano</text>
+<path d="M548 261 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Parakeet TDT 0.6B v3 / 1200 MB / 12.62% WER / 1.03× / 82 benchmarks</title>
+<text x="583" y="327" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="middle">Parakeet v3</text>
+<path d="M583 337 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>omniASR-LLM-7B / 29100 MB / 14.31% WER / 1.16× / 209 benchmarks</title>
+<text x="962" y="374" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">omniASR 7B</text>
+<path d="M977 359 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>omniASR-CTC-300M / 600 MB / 34.49% WER / 2.80× / 209 benchmarks</title>
+<text x="513" y="523" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">omniASR 300M</text>
+<path d="M498 508 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Qwen3-ASR 1.7B / 3500 MB / 14.09% WER / 1.14× / 105 benchmarks</title>
+<text x="716" y="397" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="middle">Qwen3 1.7B</text>
+<path d="M716 356 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Qwen3-ASR 0.6B / 1200 MB / 22.1% WER / 1.80× / 105 benchmarks</title>
+<text x="598" y="448" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">Qwen3 0.6B</text>
+<path d="M583 433 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>GigaAM Multi v2 / 1500 MB / 5.46% WER / 0.44× / 66 benchmarks</title>
+<text x="596" y="210" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="end">GigaAM Multi v2</text>
+<path d="M611 195 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>OWSM v4 Small / 1500 MB / 54.75% WER / 4.45× / 206 benchmarks</title>
+<text x="626" y="602" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">OWSM Small</text>
+<path d="M611 587 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>OWSM v4 Medium / 3900 MB / 47.44% WER / 3.85× / 206 benchmarks</title>
+<text x="744" y="578" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">OWSM Medium</text>
+<path d="M729 563 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>SenseVoice-Small / 470 MB / 10.63% WER / 0.86× / 20 benchmarks</title>
+<text x="467" y="298" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="middle">SenseVoice Small</text>
+<path d="M467 308 l9 9 -9 9 -9 -9Z" fill="#78ddc4" stroke="#16191f" stroke-width="1.6"/>
+</g>
+<g><title>Google Chirp 3 / API / 11.91% WER / 0.97× / 193 benchmarks</title>
+<text x="1062" y="342" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">Google Chirp 3</text>
+<rect x="1039" y="329" width="14" height="14" rx="3" fill="#d3c3ff"/>
+</g>
+<g><title>MAI Transcribe 2.5 / API / 8.24% WER / 0.67× / 184 benchmarks</title>
+<text x="1062" y="280" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">MAI 2.5</text>
+<rect x="1039" y="267" width="14" height="14" rx="3" fill="#d3c3ff"/>
+</g>
+<g><title>Voxtral Small Transcribe 3 / API / 30.46% WER / 2.47× / 209 benchmarks</title>
+<text x="1062" y="502" fill="#dde4ee" font-size="18" font-weight="400" text-anchor="start">Voxtral Small 3</text>
+<rect x="1039" y="489" width="14" height="14" rx="3" fill="#d3c3ff"/>
+</g>
+<path d="M40 792 L1240 792" stroke="#353c48" stroke-width="1"/>
+<text x="42" y="828" fill="#dde4ee" font-size="19" font-weight="400" text-anchor="start">Averages span 20 to 209 benchmarks per model. The languages and datasets vary.</text>
+<text x="1238" y="828" fill="#b6bfce" font-size="18" font-weight="400" text-anchor="end">Both axes use log scales.</text>
+</svg>

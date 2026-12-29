@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="332" viewBox="0 0 1280 332" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="name">
+<title id="name">teleGaz — A native TinyASR desktop app for Windows</title>
+<defs>
+<linearGradient id="slate" x2="1" y2=".5"><stop stop-color="#272027"/><stop offset=".43" stop-color="#171a20"/><stop offset="1" stop-color="#10181e"/></linearGradient>
+<linearGradient id="signal"><stop stop-color="#ffab82"/><stop offset=".6" stop-color="#ff876e"/><stop offset=".602" stop-color="#75ddc8"/><stop offset="1" stop-color="#3d7d84"/></linearGradient>
+<linearGradient id="plate" x2=".6" y2="1"><stop stop-color="#472b28"/><stop offset="1" stop-color="#241b20"/></linearGradient>
+</defs>
+<rect width="1280" height="332" rx="22" fill="url(#slate)"/>
+<g transform="translate(48 87) scale(.83)">
+<rect x="1" y="1" width="126" height="126" rx="26" fill="url(#plate)" stroke="#975344" stroke-width="2.5"/>
+<g fill="#ff9978"><path d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/><path fill="none" stroke="#ff9978" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/></g>
+</g>
+<text fill="#ff9978" x="48" y="53" font-size="16" font-weight="700" letter-spacing="3.1">GAZYAVA TECHNOLOGIES LTD.</text>
+<text x="179" y="173" font-weight="700" fill="#faf7f6" letter-spacing="-5.5" font-size="106">tele<tspan fill="#ff9978">Gaz</tspan></text>
+<text fill="#f3f5f8" x="49" y="246" font-size="32" font-weight="600">Speech to text with TinyASR</text>
+<text fill="#acb7c7" x="49" y="286" font-size="22">Windows   /   Rust + GPUI   /   On-device inference</text>
+<g transform="translate(628 0)">
+<path d="M0 64H600 M0 166H600 M0 268H600" fill="none" stroke="#30414b"/>
+<path d="M0 0v13 M12 0v6 M24 0v6 M36 0v6 M48 0v6 M60 0v13 M72 0v6 M84 0v6 M96 0v6 M108 0v6 M120 0v13 M132 0v6 M144 0v6 M156 0v6 M168 0v6 M180 0v13 M192 0v6 M204 0v6 M216 0v6 M228 0v6 M240 0v13 M252 0v6 M264 0v6 M276 0v6 M288 0v6 M300 0v13 M312 0v6 M324 0v6 M336 0v6 M348 0v6 M360 0v13 M372 0v6 M384 0v6 M396 0v6 M408 0v6 M420 0v13 M432 0v6 M444 0v6 M456 0v6 M468 0v6 M480 0v13 M492 0v6 M504 0v6 M516 0v6 M528 0v6 M540 0v13 M552 0v6 M564 0v6 M576 0v6 M588 0v6 M600 0v13 " stroke="#43535c" transform="translate(0 64)" />
+<path d="M0 0v13 M12 0v6 M24 0v6 M36 0v6 M48 0v6 M60 0v13 M72 0v6 M84 0v6 M96 0v6 M108 0v6 M120 0v13 M132 0v6 M144 0v6 M156 0v6 M168 0v6 M180 0v13 M192 0v6 M204 0v6 M216 0v6 M228 0v6 M240 0v13 M252 0v6 M264 0v6 M276 0v6 M288 0v6 M300 0v13 M312 0v6 M324 0v6 M336 0v6 M348 0v6 M360 0v13 M372 0v6 M384 0v6 M396 0v6 M408 0v6 M420 0v13 M432 0v6 M444 0v6 M456 0v6 M468 0v6 M480 0v13 M492 0v6 M504 0v6 M516 0v6 M528 0v6 M540 0v13 M552 0v6 M564 0v6 M576 0v6 M588 0v6 M600 0v13 " stroke="#43535c" transform="translate(0 268) scale(1 -1)"/>
+<path d="M0 -4V4 M6 -4.2V4.2 M12 -4.5V4.5 M18 -7V7 M24 -8.8V8.8 M30 -8V8 M36 -13.8V13.8 M42 -21.8V21.8 M48 -15.9V15.9 M54 -18.1V18.1 M60 -29V29 M66 -23.1V23.1 M72 -13.5V13.5 M78 -19.8V19.8 M84 -17.1V17.1 M90 -9.8V9.8 M96 -10.6V10.6 M102 -17.3V17.3 M108 -15.3V15.3 M114 -17.7V17.7 M120 -36.9V36.9 M126 -45.7V45.7 M132 -27V27 M138 -49.3V49.3 M144 -57.1V57.1 M150 -34.2V34.2 M156 -25.3V25.3 M162 -38.7V38.7 M168 -24.4V24.4 M174 -17.2V17.2 M180 -26.7V26.7 M186 -37V37 M192 -22.1V22.1 M198 -37.9V37.9 M204 -58.4V58.4 M210 -50.6V50.6 M216 -34.8V34.8 M222 -77.9V77.9 M228 -65.4V65.4 M234 -43.1V43.1 M240 -52.5V52.5 M246 -72.3V72.3 M252 -32.9V32.9 M258 -33.9V33.9 M264 -40.1V40.1 M270 -30.2V30.2 M276 -13.4V13.4 M282 -23.9V23.9 M288 -23.5V23.5 M294 -18.3V18.3 M300 -18.1V18.1 M306 -25.9V25.9 M312 -11.2V11.2 M318 -7.1V7.1 M324 -6V6 M330 -5.5V5.5 M336 -4.5V4.5 M342 -7.1V7.1 M348 -9.9V9.9 M354 -10.8V10.8 M360 -11.1V11.1 M366 -28.5V28.5 M372 -25.2V25.2 M378 -26.2V26.2 M384 -41.4V41.4 M390 -66V66 M396 -31.5V31.5 M402 -56.9V56.9 M408 -71V71 M414 -59.6V59.6 M420 -29.8V29.8 M426 -64.9V64.9 M432 -42.7V42.7 M438 -26.9V26.9 M444 -23.6V23.6 M450 -29.3V29.3 M456 -11.6V11.6 M462 -11.9V11.9 M468 -13.9V13.9 M474 -16.8V16.8 M480 -10.9V10.9 M486 -30.1V30.1 M492 -30.3V30.3 M498 -23V23 M504 -17.9V17.9 M510 -31.1V31.1 M516 -17.7V17.7 M522 -20.8V20.8 M528 -30.6V30.6 M534 -41.8V41.8 M540 -18V18 M546 -39.1V39.1 M552 -37.9V37.9 M558 -27.9V27.9 M564 -15.5V15.5 M570 -27.3V27.3 M576 -13.7V13.7 M582 -9.5V9.5 M588 -8V8 M594 -7.5V7.5 M600 -4.3V4.3 " fill="none" stroke="url(#signal)" stroke-width="3.8" stroke-linecap="round" transform="translate(0 166)"/>
+<path d="M360 65V268" stroke="#f8eaea" stroke-width="1.5"/><path d="M353 64h14l-7 9Z" fill="#f8eaea"/>
+<g font-family="Consolas, monospace" fill="#a3b2bb" font-size="18"><text y="47">00:00</text><text x="360" y="47" text-anchor="middle" fill="#f2f4f4">00:06</text><text x="600" y="47" text-anchor="end">00:10</text>
+<text y="302" fill="#ebaf9a">INT4</text><text x="300" y="302" text-anchor="middle">16 kHz  /  MONO</text><text x="600" y="302" text-anchor="end" fill="#7bdcca">FP32</text></g>
+</g>
+</svg>
