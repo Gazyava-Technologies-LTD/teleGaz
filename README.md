@@ -1,7 +1,8 @@
-![teleGaz — Speech to text with TinyASR on Windows](docs/figures/telegaz.svg)
+![teleGaz — Speech to text with TinyASR on Windows, macOS and Linux](docs/figures/telegaz.svg)
 
 <p align="center">
-  <a href="#build-and-run"><b>Build and run</b></a>&emsp; / &emsp;
+  <a href="https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest"><b>Download</b></a>&emsp; / &emsp;
+  <a href="#build-and-run">Build</a>&emsp; / &emsp;
   <a href="#model-catalog">Model catalog</a>&emsp; / &emsp;
   <a href="#benchmarks">Benchmarks</a>&emsp; / &emsp;
   <a href="docs/RU.md">По-русски</a>
@@ -9,23 +10,31 @@
 
 Drop a voice message into **teleGaz**, play a phrase from its timestamp and correct the transcript in place. Want to see whether full precision helps? Choose **A/B** to run both TinyASR models on the same samples. The editor highlights the words where they disagree.
 
-The interface is in Russian. The Windows app uses Rust, GPUI and CPU inference. You choose the model downloads. Once installed, the speech engines process your recordings on your computer.
+The interface is in Russian. The desktop app uses Rust, GPUI and CPU inference. You choose the model downloads. Once installed, the speech engines process your recordings on your computer.
 
-## Build and run
+## Get started
 
-Use 64-bit Windows, [Rust stable with the MSVC toolchain](https://rustup.rs/), the Visual Studio **Desktop development with C++** workload and a Windows SDK. The first Cargo build downloads Rust dependencies and compiles GPUI and Candle.
+[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest) and check the archive against `SHA256SUMS.txt`. The portable builds target **ARM64**. For other CPU architectures, see [Build and run](#build-and-run).
 
-```powershell
-gh repo clone Gazyava-Technologies-LTD/teleGaz
-Set-Location teleGaz
-cargo run --release --locked
-```
+| System | Extract and launch | Data folder |
+| --- | --- | --- |
+| Windows 11 on Arm | Windows ZIP → `teleGaz.exe` | Beside the executable |
+| macOS on Apple silicon | macOS ZIP → `teleGaz.app` | `~/Library/Application Support/teleGaz` |
+| Linux ARM64 | Linux tar.gz → `./teleGaz` | Beside the executable |
+
+Use a writable directory on Windows and Linux. The Windows executable is unsigned. The macOS app has an ad hoc signature and has not been notarized by Apple, so macOS may block its first launch. The Linux build targets Ubuntu 24.04 with a graphical session, Vulkan, fontconfig and ALSA. The archive includes the runner's shared library list.
 
 1. On first launch, open **Модели** and start with **TinyASR INT4**. Click **Скачать** to see the source and download size. Click **Начать загрузку** to confirm.
 2. Select the spoken language. Drop one file onto the window, press **Ctrl+O** to browse or **Ctrl+R** to record. Press **Ctrl+R** again to stop and transcribe.
 3. Edit the result in **Текст**. Press **Ctrl+S** to save a text file. In **По времени**, click a segment to hear it or export the original timed segments as SRT. Edits to the plain text stay separate from the subtitles.
 
-The built program is `target\release\teleGaz.exe`. From a standard Cargo checkout it stores `models\` and `settings.json` at the project root. For a portable copy, move the executable to a writable folder and copy `models\` there to reuse your downloads. Audio and the session history stay in memory until you close the app. Save your edits first.
+The data folder holds `models/` and `settings.json`. The default save dialog starts in `exports/`. Save recordings as WAV with **Ctrl+Shift+S**. Session history stays in memory. Upgrading a Windows or Linux setup? Close teleGaz, keep your data folder and replace the executable.
+
+### Play while you wait
+
+**Ctrl+G** opens 42 games, including a minefield, a gold mine and a snake. Spin **Газовый автомат** to unlock one of eight tools. For example, **Минута славы** estimates speaking time at three reading speeds. Preview on the transcript or try the built-in sample. Copy a result only when you want it. The arcade works without speech models or an internet connection.
+
+[All 42 games and controls in Russian](docs/ARCADE.md) · [Start directly in the arcade](#build-and-run)
 
 ### Keyboard and themes
 
@@ -39,7 +48,9 @@ Press **Ctrl+K** and type a theme name, or press **Ctrl+T** to show the eight th
 | Ctrl+T | Show just the themes |
 | Ctrl+Enter | Run again with the selected model and settings |
 | Ctrl+H | Reopen a recording from this session |
-| Ctrl+B | Toggle the settings panel in a wide window |
+| Ctrl+B | Show or hide settings, including in compact windows |
+| Ctrl+G | Open the arcade |
+| Ctrl+Shift+S | Save the current audio as WAV |
 | Esc | Close the palette or request cancellation of a running job |
 
 Supported inputs include Ogg Opus voice messages, WAV, FLAC, MP3, Vorbis and compatible AAC tracks in M4A or MP4. The decoder converts audio to 16 kHz mono. Support depends on the codec inside the file.
@@ -60,6 +71,14 @@ Supported inputs include Ogg Opus voice messages, WAV, FLAC, MP3, Vorbis and com
 
 ## Benchmarks
 
+### What got faster in 1.1?
+
+Repeat runs can reuse the most recent TinyASR recognizers. A/B mode splits the selected thread count between the two models when at least two threads are available. Choose **Ctrl+K → Выгрузить модели из памяти** to release the cache.
+
+![Separate timing experiments on an AMD Ryzen 5 7500F](docs/figures/speed.svg)
+
+The standalone experiments used different FLEURS subsets. The 14-clip reuse test and 12-clip scheduling test produced identical paired text and subtitles within each comparison. [Method and limitations](docs/PERFORMANCE.md) · [Raw timings](docs/figures/speed.csv)
+
 ### How much does full precision change?
 
 On 120 Russian FLEURS recordings, INT4 transcribed **23 minutes of speech in 15.90 seconds**. FP32 took 23.78 seconds and made one fewer word error across 2,349 reference words. The paired 95% confidence interval includes zero, so this sample does not establish an accuracy winner.
@@ -75,6 +94,20 @@ This separate chart uses the [upstream TinyASR comparison](https://dkaraush.gith
 ![Download size and relative word error rate for 22 downloadable models and three APIs](docs/figures/size-error.svg)
 
 [All 25 entries in CSV](docs/figures/size-error.csv) / [Axes, sources and limitations](docs/figures/README.md#download-size-and-relative-word-error-rate)
+
+## Build and run
+
+Install [Rust stable](https://rustup.rs/) and the native build tools for your platform. On Windows x64 or ARM64, use the MSVC Rust toolchain, the Visual Studio **Desktop development with C++** workload and a Windows SDK. On macOS, install the Xcode command line tools. On Linux, see the [Ubuntu packages in CI](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/main/.github/workflows/portable.yml).
+
+```sh
+git clone https://github.com/Gazyava-Technologies-LTD/teleGaz.git
+cd teleGaz
+cargo run --release --locked
+# Optional shortcut to open the arcade
+cargo run --release --locked -- --arcade
+```
+
+Cargo builds the desktop binary in `target/release/`. A standard checkout stores data at the project root. [Browse the full source](https://github.com/Gazyava-Technologies-LTD/teleGaz) for the code links below.
 
 ## Inside the project
 

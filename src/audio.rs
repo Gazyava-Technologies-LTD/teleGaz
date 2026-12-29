@@ -134,7 +134,10 @@ impl Resampler {
 
 /// Открывает дорожку с диска. Доверяем заголовку файла, так что голосовое
 /// сообщение Telegram можно открыть и с расширением .opus, и без него.
-pub fn load(path: &Path) -> Result<Vec<f32>, String> {
+pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
+    if !keep() {
+        return Err("Остановлено".into());
+    }
     let mut file =
         File::open(path).map_err(|e| format!("Не удалось открыть «{}». {e}", path.display()))?;
     let mut magic = [0; 4];
@@ -149,7 +152,7 @@ pub fn load(path: &Path) -> Result<Vec<f32>, String> {
             .read_packet_expected()
             .map_err(|e| format!("Ошибка заголовка Ogg. {e}"))?;
         if head.data.starts_with(b"OpusHead") {
-            return opus(reader, head);
+            return opus(reader, head, keep);
         }
         drop(reader);
         file.rewind().map_err(|e| e.to_string())?;
@@ -183,6 +186,9 @@ pub fn load(path: &Path) -> Result<Vec<f32>, String> {
     let mut mono = Vec::new();
     let mut samples: Option<SampleBuffer<f32>> = None;
     loop {
+        if !keep() {
+            return Err("Остановлено".into());
+        }
         let packet = match media.next_packet() {
             Ok(p) => p,
             Err(Error::IoError(e)) if e.kind() == ErrorKind::UnexpectedEof => break,
@@ -237,6 +243,7 @@ pub fn load(path: &Path) -> Result<Vec<f32>, String> {
 fn opus(
     mut reader: PacketReader<BufReader<&mut File>>,
     head: ogg::Packet,
+    keep: impl Fn() -> bool,
 ) -> Result<Vec<f32>, String> {
     let h = &head.data;
     if h.len() < 19 || h[8] > 15 || !(1..=2).contains(&h[9]) || h[18] != 0 {
@@ -259,6 +266,9 @@ fn opus(
         .read_packet()
         .map_err(|e| format!("Ошибка чтения Ogg. {e}"))?
     {
+        if !keep() {
+            return Err("Остановлено".into());
+        }
         if p.stream_serial() != serial {
             continue;
         }
@@ -396,7 +406,9 @@ impl Recorder {
                 },
                 None,
             )
-            .map_err(|e| format!("Не удалось открыть микрофон. Проверьте доступ в Windows. {e}"))?;
+            .map_err(|e| {
+                format!("Не удалось открыть микрофон. Проверьте разрешение на запись. {e}")
+            })?;
         let worker = std::thread::Builder::new()
             .name("teleGaz-mic".into())
             .spawn(move || {
@@ -424,21 +436,18 @@ impl Recorder {
 
     /// Закрываем микрофон до ожидания результата. Вместе с обработчиком
     /// освобождается отправитель очереди, и рабочий поток дочитывает её хвост.
-    pub fn stop(self) -> Result<Vec<f32>, String> {
+    pub fn stop(self) -> Result<(Vec<f32>, Option<String>), String> {
         drop(self.stream);
         let audio = self
             .worker
             .join()
             .map_err(|_| "Сбой при обработке записи.")?;
-        if let Some(message) = self
-            .failure
-            .lock()
-            .map_err(|_| "Ошибка записи с микрофона.")?
-            .take()
-        {
-            return Err(message);
+        // При сбое устройства уже принятый звук остаётся доступен для экспорта.
+        let warning = self.failure.lock().ok().and_then(|mut slot| slot.take());
+        match audio {
+            Ok(data) => Ok((data, warning)),
+            Err(e) => Err(warning.unwrap_or(e)),
         }
-        audio
     }
 }
 

@@ -46,6 +46,7 @@ pub struct Recognizer {
     models: Models,
 }
 impl Recognizer {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn open(dir: &Path, precision: Precision, threads: usize) -> Result<Self, String> {
         Self::open_file(dir, precision.file(), threads)
     }

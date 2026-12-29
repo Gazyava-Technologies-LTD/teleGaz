@@ -1,0 +1,5 @@
+experiment,schedule,clips,audio_s,passes,active_thread_budget,threads_per_model,beam,open_s,recognize_s,release_s,timed_total_s,reduction_percent,pass_1_s,pass_2_s
+lifetime,reopen,14,175.08,1,4,4,4,3.9680264,6.0117544,0.1571910,10.1369718,0.000000,10.1369718,
+lifetime,reuse_warm,14,175.08,1,4,4,4,,6.3504524,,6.3504524,37.353556,6.3504524,
+scheduling,sequential,12,157.98,2,4,4,4,,,,4.9630271,0.000000,5.1702309,4.7558233
+scheduling,concurrent,12,157.98,1,4,2,4,,,,3.6347029,26.764395,3.6347029,

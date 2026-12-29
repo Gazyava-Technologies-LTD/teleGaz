@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="332" viewBox="0 0 1280 332" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="name">
-<title id="name">teleGaz — A native TinyASR desktop app for Windows</title>
+<title id="name">teleGaz — A native TinyASR desktop app for Windows, macOS and Linux</title>
 <defs>
 <linearGradient id="slate" x2="1" y2=".5"><stop stop-color="#272027"/><stop offset=".43" stop-color="#171a20"/><stop offset="1" stop-color="#10181e"/></linearGradient>
 <linearGradient id="signal"><stop stop-color="#ffab82"/><stop offset=".6" stop-color="#ff876e"/><stop offset=".602" stop-color="#75ddc8"/><stop offset="1" stop-color="#3d7d84"/></linearGradient>
@@ -13,7 +13,7 @@
 <text fill="#ff9978" x="48" y="53" font-size="16" font-weight="700" letter-spacing="3.1">GAZYAVA TECHNOLOGIES LTD.</text>
 <text x="179" y="173" font-weight="700" fill="#faf7f6" letter-spacing="-5.5" font-size="106">tele<tspan fill="#ff9978">Gaz</tspan></text>
 <text fill="#f3f5f8" x="49" y="246" font-size="32" font-weight="600">Speech to text with TinyASR</text>
-<text fill="#acb7c7" x="49" y="286" font-size="22">Windows   /   Rust + GPUI   /   On-device inference</text>
+<text fill="#acb7c7" x="49" y="286" font-size="22">Windows   /   macOS   /   Linux      •      Rust + GPUI</text>
 <g transform="translate(628 0)">
 <path d="M0 64H600 M0 166H600 M0 268H600" fill="none" stroke="#30414b"/>
 <path d="M0 0v13 M12 0v6 M24 0v6 M36 0v6 M48 0v6 M60 0v13 M72 0v6 M84 0v6 M96 0v6 M108 0v6 M120 0v13 M132 0v6 M144 0v6 M156 0v6 M168 0v6 M180 0v13 M192 0v6 M204 0v6 M216 0v6 M228 0v6 M240 0v13 M252 0v6 M264 0v6 M276 0v6 M288 0v6 M300 0v13 M312 0v6 M324 0v6 M336 0v6 M348 0v6 M360 0v13 M372 0v6 M384 0v6 M396 0v6 M408 0v6 M420 0v13 M432 0v6 M444 0v6 M456 0v6 M468 0v6 M480 0v13 M492 0v6 M504 0v6 M516 0v6 M528 0v6 M540 0v13 M552 0v6 M564 0v6 M576 0v6 M588 0v6 M600 0v13 " stroke="#43535c" transform="translate(0 64)" />

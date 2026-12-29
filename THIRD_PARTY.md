@@ -6,7 +6,7 @@ teleGaz and its Whisper adapter use [AGPL-3.0-only](LICENSE). The following proj
 
 | Project | Contribution | License |
 | --- | --- | --- |
-| [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) | The Rust library, C headers, Cargo manifest, README and license in [vendor/tinyasr](vendor/tinyasr). The desktop integration and FP32 repacker live in [src](src). | [Apache-2.0](vendor/tinyasr/LICENSE) |
+| [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) | The Rust library, C headers, Cargo manifest, README and license in [vendor/tinyasr](vendor/tinyasr). The TinyPar test fixture path now comes from `TINYASR_TEST_TPAR`. The desktop integration and FP32 repacker live in [src](src). | [Apache-2.0](vendor/tinyasr/LICENSE) |
 | [GPUI 0.3.0](https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/examples/input.rs) | [The transcript editor](src/editor.rs) adapts the input example by Zed Industries, Inc. (copyright 2022–2025) for multiline layout, text selection, keyboard commands and undo history. | [Apache-2.0](licenses/GPUI-Apache-2.0.txt) |
 | [GazChess](https://github.com/Gazyava-Technologies-LTD/gazchess/blob/8adb9d7a784368ba0b8e7a214efe9a5cb378ceac/docs/rust-gpui/style-guide.md) | The Carbon and Graphite palettes, panel geometry and command palette draw on the style guide and [design tokens](https://github.com/Gazyava-Technologies-LTD/gazchess/blob/8adb9d7a784368ba0b8e7a214efe9a5cb378ceac/docs/rust-gpui/tokens.json) by Gazyava Technologies LTD and GazChess contributors. | [AGPL-3.0-only](LICENSE) |
 
@@ -38,6 +38,6 @@ The [app manifest](Cargo.toml) and [adapter manifest](whisper/Cargo.toml) list t
 | ogg | [BSD-3-Clause](licenses/ogg-BSD-3-Clause.txt) |
 | embed-resource | [MIT](licenses/embed-resource-MIT.txt) |
 | raw-window-handle | MIT or Apache-2.0 or Zlib |
-| candle-core, candle-nn, candle-transformers, flate2, hex, opus-decoder, resvg, serde, serde_json, sha1, sha2, ureq, windows-sys | MIT or Apache-2.0 |
+| candle-core, candle-nn, candle-transformers, flate2, hex, opus-decoder, resvg, serde, serde_json, sha1, sha2, tempfile, ureq, windows-sys | MIT or Apache-2.0 |
 
 For the full dependency tree of a Windows build, run `cargo tree --locked --target x86_64-pc-windows-msvc` from the repository root.

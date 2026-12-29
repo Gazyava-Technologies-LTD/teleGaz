@@ -2,7 +2,7 @@
 //! Одно декодирование файла кормит обе модели в режиме сравнения.
 use crate::{
     audio, download,
-    engine::{Precision, Recognizer, Segment, Transcript},
+    engine::{Precision, Segment, Transcript},
     gigaam,
 };
 use std::{
@@ -51,10 +51,17 @@ pub fn native(mode: Mode) -> bool {
 #[derive(Clone)]
 pub struct Clip {
     pub name: String,
+    /// Для диктовки все повторные запуски разделяют одну отметку экспорта WAV.
+    pub recording: Option<Arc<std::sync::atomic::AtomicBool>>,
     pub samples: Arc<Vec<f32>>,
     pub peaks: Vec<f32>,
 }
 impl Clip {
+    pub fn unsaved_audio(&self) -> bool {
+        self.recording
+            .as_ref()
+            .is_some_and(|saved| !saved.load(Ordering::Relaxed))
+    }
     /// Считаем огибающую один раз. В окне рисуем реальные максимумы модулей
     /// отсчётов вместо декоративной анимации, которая не связана с записью.
     pub fn new(name: String, pcm: Vec<f32>) -> Self {
@@ -64,6 +71,7 @@ impl Clip {
             .collect();
         Self {
             name,
+            recording: None,
             samples: Arc::new(pcm),
             peaks,
         }
@@ -98,13 +106,39 @@ impl Recognition {
 }
 #[derive(Clone)]
 pub struct Entry {
+    pub id: usize,
     pub clip: Clip,
     pub results: Vec<Recognition>,
     pub language: &'static str,
     pub beam: usize,
     pub chosen: usize,
 }
+impl Entry {
+    pub fn unsaved(&self) -> bool {
+        self.clip.unsaved_audio() || self.results.iter().any(Recognition::dirty)
+    }
+    /// Сразу помещаем звук в журнал. Ошибка модели и отмена распознавания
+    /// оставляют доступными прослушивание и сохранение WAV.
+    pub fn recording(id: usize, clip: Clip, language: &'static str) -> Self {
+        Self {
+            id,
+            clip,
+            language,
+            beam: 0,
+            chosen: 0,
+            results: vec![Recognition {
+                label: "Микрофон",
+                text: Transcript::default(),
+                load: None,
+                edited: None,
+                saved: None,
+                highlight: vec![],
+            }],
+        }
+    }
+}
 pub struct Job {
+    pub id: usize,
     pub input: Input,
     pub mode: Mode,
     pub lang: &'static str,
@@ -115,10 +149,13 @@ pub struct Job {
 /// Значение вне шкалы процентов не может столкнуться с обычным прогрессом.
 pub const CANCEL: usize = usize::MAX;
 impl Job {
-    pub fn run(self) -> Result<Entry, String> {
+    pub fn run(self, cache: &mut crate::cache::Cache) -> Result<Entry, String> {
+        self.run_at(cache, crate::root().join("models"))
+    }
+    fn run_at(self, cache: &mut crate::cache::Cache, dir: PathBuf) -> Result<Entry, String> {
         let clip = match self.input {
             Input::File(path) => {
-                let data = audio::load(&path)?;
+                let data = audio::load(&path, || self.status.load(Ordering::Relaxed) != CANCEL)?;
                 Clip::new(
                     path.file_name()
                         .unwrap_or_default()
@@ -132,7 +169,7 @@ impl Job {
         if clip.samples.is_empty() {
             return Err("Пустая звуковая дорожка".into());
         }
-        let dir = crate::root().join("models");
+
         let blank = |label, text, load| Recognition {
             label,
             text,
@@ -154,13 +191,15 @@ impl Job {
             }
             let beginning = Instant::now();
             let (text, load) = if native(self.mode) {
-                let asr = Recognizer::open_file(&dir, &format!("{id}.tzf"), self.threads)?;
-                let load = beginning.elapsed().as_secs_f64();
+                let file = format!("{id}.tzf");
+                cache.retain(&[&file], self.threads);
+                let (asr, load) = cache.load(&dir, &file, self.threads)?;
                 (
                     asr.run(&clip.samples, self.lang, self.beam, notify)?,
                     Some(load),
                 )
             } else {
+                cache.retain(&[], self.threads);
                 let spans = if gigaam::name(id).is_some() {
                     gigaam::run(&dir, id, &clip.samples, self.threads, notify)?
                 } else {
@@ -182,6 +221,7 @@ impl Job {
                 (output, None)
             };
             return Ok(Entry {
+                id: self.id,
                 clip,
                 results: vec![blank(self.mode.label(), text, load)],
                 language: self.lang,
@@ -195,21 +235,61 @@ impl Job {
             Mode::Both => &[Precision::Int4, Precision::Fp32],
             Mode::Extra(_) => unreachable!(),
         };
-        let mut results = Vec::new();
-        for (i, &p) in variants.iter().enumerate() {
+        // В A/B делим выбранный бюджет CPU, а не удваиваем его. На одном
+        // потоке оставляем последовательный вариант для слабых устройств.
+        let parallel = variants.len() == 2 && self.threads >= 2;
+        let threads = if parallel {
+            self.threads / 2
+        } else {
+            self.threads
+        };
+        cache.retain(
+            &variants.iter().map(|p| p.file()).collect::<Vec<_>>(),
+            threads,
+        );
+        let mut loaded = Vec::new();
+        for p in variants {
             if self.status.load(Ordering::Relaxed) == CANCEL {
                 return Err("Остановлено".into());
             }
-            let start = Instant::now();
-            let asr = Recognizer::open(&crate::root().join("models"), p, self.threads)?;
-            let load = start.elapsed().as_secs_f64();
-            let text = asr.run(&clip.samples, self.lang, self.beam, |fraction| {
-                let all = (i * 100 + (100. * fraction) as usize) / variants.len();
-                // fetch_max не перетрёт отмену даже между двумя квантами работы.
-                self.status.fetch_max(all, Ordering::Relaxed) != CANCEL
-            })?;
-            results.push(blank(p.label(), text, Some(load)));
+            loaded.push(cache.load(&dir, p.file(), threads)?);
         }
+        let fractions = [AtomicUsize::new(0), AtomicUsize::new(0)];
+        let run = |i: usize| -> Result<Recognition, String> {
+            let (asr, load) = &loaded[i];
+            let update = |fraction: f32| {
+                fractions[i].store((fraction * 100.) as usize, Ordering::Relaxed);
+                let sum = fractions
+                    .iter()
+                    .map(|p| p.load(Ordering::Relaxed))
+                    .sum::<usize>();
+                self.status
+                    .fetch_max(sum / variants.len(), Ordering::Relaxed)
+                    != CANCEL
+            };
+            let text = asr.run(&clip.samples, self.lang, self.beam, update)?;
+            if !update(1.) {
+                return Err("Остановлено".into());
+            }
+            Ok(blank(variants[i].label(), text, Some(*load)))
+        };
+        let mut results = if parallel {
+            std::thread::scope(|scope| -> Result<Vec<Recognition>, String> {
+                let other = std::thread::Builder::new()
+                    .name("teleGaz-fp32".into())
+                    .spawn_scoped(scope, || run(1));
+                let a = run(0);
+                let b = match other {
+                    Ok(handle) => handle.join().map_err(|_| "Ошибка потока FP32")?,
+                    Err(_) => run(1),
+                };
+                Ok(vec![a?, b?])
+            })?
+        } else {
+            (0..variants.len())
+                .map(run)
+                .collect::<Result<Vec<_>, _>>()?
+        };
         // Вычисляем отличия один раз в фоне, а не заново при каждой прокрутке.
         if results.len() == 2 {
             let [a, b] = crate::diff::ranges(&results[0].text.text, &results[1].text.text);
@@ -217,6 +297,7 @@ impl Job {
             results[1].highlight = b;
         }
         Ok(Entry {
+            id: self.id,
             clip,
             chosen: results.len() - 1,
             results,
@@ -250,4 +331,74 @@ pub fn srt(r: &Transcript) -> String {
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn recording_survives_without_model() {
+        let mut clip = Clip::new("Запись".into(), vec![0.1; 16000]);
+        let saved = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        clip.recording = Some(saved.clone());
+        let entry = Entry::recording(3, clip.clone(), "ru");
+        assert!(entry.unsaved());
+        saved.store(true, Ordering::Relaxed);
+        assert!(!entry.unsaved());
+        let status = Arc::new(AtomicUsize::new(CANCEL));
+        let j = Job {
+            id: 4,
+            input: Input::File("cancelled".into()),
+            mode: Mode::Both,
+            beam: 4,
+            threads: 4,
+            lang: "ru",
+            status,
+        };
+        assert_eq!(
+            j.run_at(&mut Default::default(), PathBuf::new())
+                .err()
+                .as_deref(),
+            Some("Остановлено")
+        );
+        assert_eq!(entry.clip.samples.len(), 16000);
+    }
+
+    /// Проверяем, что два параллельных распознавателя действительно используют
+    /// ровно те же семплы и возвращают те же строки и SRT, что одиночные.
+    #[test]
+    #[ignore = "set TELEGAZ_MODELS and TELEGAZ_WAV"]
+    fn real_pair_in_background() {
+        let dir = PathBuf::from(std::env::var_os("TELEGAZ_MODELS").unwrap());
+        let wav = PathBuf::from(std::env::var_os("TELEGAZ_WAV").unwrap());
+        let make = |mode| Job {
+            id: 1,
+            input: Input::File(wav.clone()),
+            mode,
+            lang: "ru",
+            threads: 4,
+            beam: 4,
+            status: Arc::new(AtomicUsize::new(0)),
+        };
+        let mut cache = crate::cache::Cache::default();
+        let results = [Mode::Quick, Mode::Full, Mode::Both, Mode::Both].map(|mode| {
+            let begin = Instant::now();
+            let e = make(mode).run_at(&mut cache, dir.clone()).unwrap();
+            println!(
+                "Job {:?}  {:.1} ms",
+                mode,
+                begin.elapsed().as_secs_f64() * 1000.
+            );
+            e
+        });
+        for i in 0..2 {
+            let original = &results[i].results[0];
+            for j in [2, 3] {
+                let paired = &results[j].results[i];
+                assert_eq!(paired.text.text, original.text.text);
+                assert_eq!(srt(&paired.text), srt(&original.text));
+                assert_eq!(paired.load == Some(0.), j == 3);
+            }
+        }
+    }
 }

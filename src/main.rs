@@ -2,11 +2,14 @@
 //! окно GPUI. Модели лениво загружаются только при первом задании.
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod app;
+mod arcade;
 mod audio;
+mod cache;
 mod diff;
 mod download;
 mod editor;
 mod engine;
+mod exports;
 mod gigaam;
 mod player;
 mod themes;
@@ -18,12 +21,17 @@ use std::path::PathBuf;
 fn root() -> PathBuf {
     let exe = std::env::current_exe().expect("Не удалось определить путь teleGaz");
     let base = exe.parent().unwrap();
-    // Содержимое подписанного .app не меняем. Каталог данных лежит рядом.
+    // macOS может запустить скачанный .app из временной папки только для
+    // чтения. Данные не должны зависеть от местоположения или имени пакета.
     #[cfg(target_os = "macos")]
-    if base.ends_with("teleGaz.app/Contents/MacOS")
-        && let Some(root) = base.ancestors().nth(3)
+    if base.ends_with("Contents/MacOS")
+        && let Some(home) = std::env::var_os("HOME").filter(|h| !h.is_empty())
     {
-        return root.to_owned();
+        let data = PathBuf::from(home).join("Library/Application Support/teleGaz");
+        // Ошибки записи сообщают операции сохранения и загрузки. Чтение
+        // аудиофайлов и игры остаются доступны даже при ограничении записи.
+        let _ = std::fs::create_dir_all(&data);
+        return data;
     }
     // Сборка из клона и портативный exe не ищут модели в посторонних
     // каталогах. Исключения — только наша структура Cargo и папка source.

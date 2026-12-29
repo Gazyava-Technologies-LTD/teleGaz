@@ -1,5 +1,6 @@
 //! Здесь живёт состояние окна, а внешний вид вынесен в app/ui.rs.
 //! Все клики и сочетания клавиш приводят к одной и той же команде Cmd.
+mod playroom;
 mod store;
 mod ui;
 mod widgets;
@@ -40,6 +41,7 @@ enum Page {
     Bench,
     History,
     Models,
+    Arcade,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cmd {
@@ -51,6 +53,8 @@ enum Cmd {
     Copy,
     Save,
     Srt,
+    Wav,
+    Unload,
     Report,
     Panel,
     Themes,
@@ -60,6 +64,7 @@ enum Cmd {
     Min,
     Max,
     Page(Page),
+    Game(playroom::PlayCmd),
     Model(Mode),
     Lang(&'static str),
     Threads(usize),
@@ -87,6 +92,7 @@ pub struct Studio {
     editor: Entity<Editor>,
     page: Page,
     panel: bool,
+    narrow_panel: bool,
     theme: usize,
     menu: bool,
     query: String,
@@ -98,6 +104,9 @@ pub struct Studio {
     threads: usize,
     beam: usize,
     history: Vec<Entry>,
+    cache: crate::cache::Cache,
+    next_id: usize,
+    mic_notice: Option<String>,
     selected: usize,
     result: usize,
     status: String,
@@ -116,6 +125,9 @@ pub struct Studio {
     ticker_running: bool,
     stats: Value,
     demo_present: bool,
+    arcade: crate::arcade::Arcade,
+    arcade_clock: bool,
+    preview: Option<(usize, String, bool)>,
 }
 impl Studio {
     pub fn new(arg: Option<std::ffi::OsString>, w: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -136,6 +148,9 @@ impl Studio {
             false
         });
         let mut s = Self {
+            arcade: Default::default(),
+            arcade_clock: false,
+            preview: None,
             themes_only: false,
             cursor: 0,
             scroll: ScrollHandle::new(),
@@ -149,6 +164,7 @@ impl Studio {
             focus,
             page: Page::Text,
             panel: prefs["panel"] != false,
+            narrow_panel: false,
             theme: preferred_theme(&prefs),
             menu: false,
             query: String::new(),
@@ -174,6 +190,9 @@ impl Studio {
                 _ => 4,
             },
             history: vec![],
+            cache: Default::default(),
+            next_id: 0,
+            mic_notice: None,
             selected: 0,
             result: 0,
             status: "Готово к работе".into(),
@@ -219,6 +238,13 @@ impl Studio {
             }
         }
         widgets::set_window_icon(w, s.theme);
+        cx.observe_window_activation(w, |s, w, cx| {
+            if !w.is_window_active() && s.page == Page::Arcade && s.arcade.ticking() {
+                s.arcade.paused = true;
+                cx.notify();
+            }
+        })
+        .detach();
         // Редактор сам перерисовывает текст. Родителю тоже нужен сигнал,
         // чтобы обновить счётчик символов и доступность копирования.
         cx.observe(&s.editor, |_, _, cx| cx.notify()).detach();
@@ -228,6 +254,8 @@ impl Studio {
                 s.demo(cx);
             } else if arg == "--benchmark" && !s.stats["fleurs"].is_null() {
                 s.page = Page::Bench
+            } else if arg == "--arcade" {
+                s.page = Page::Arcade
             } else if arg == "--models" {
                 s.page = Page::Models
             } else if arg.to_string_lossy().starts_with("--") {
@@ -331,13 +359,18 @@ impl Studio {
             return;
         }
         self.pending_file = None;
+        self.narrow_panel = false;
+        self.preview = None;
         self.stop_sound();
         self.ticket = None;
         let progress = Arc::new(AtomicUsize::new(0));
         self.status = "Подготовка звука и модели…".into();
         self.progress = Some(progress.clone());
         self.started = Instant::now();
+        self.next_id += 1;
+        let mut cache = std::mem::take(&mut self.cache);
         let job = Job {
+            id: self.next_id,
             input,
             mode: self.mode,
             lang: self.language,
@@ -347,11 +380,15 @@ impl Studio {
         };
         self.ticker(cx);
         // Декодер работает вне потока GPUI. Закрытое окно не удерживается задачей.
-        let task = cx.background_spawn(async move { job.run() });
+        let task = cx.background_spawn(async move {
+            let outcome = job.run(&mut cache);
+            (outcome, cache)
+        });
         cx.spawn(async move |this, cx| {
-            let done = task.await;
+            let (done, cache) = task.await;
             let _ = this.update(cx, |s, cx| {
                 s.progress = None;
+                s.cache = cache;
                 if progress.load(Ordering::Relaxed) == CANCEL {
                     s.status = "Остановлено".into();
                 } else {
@@ -372,6 +409,16 @@ impl Studio {
                                 "Распознавание завершено".into()
                             };
                             s.editor.update(cx, |ed, cx| ed.set_text(value, cx));
+                            // Только что созданная запись имела пустой результат.
+                            // Заменяем заглушку, сохраняя любые уже внесённые правки.
+                            if s.history.first().is_some_and(|e| {
+                                e.id.checked_add(1) == Some(entry.id)
+                                    && e.results[0].label == "Микрофон"
+                                    && Arc::ptr_eq(&e.clip.samples, &entry.clip.samples)
+                                    && !e.results.iter().any(Recognition::dirty)
+                            }) {
+                                s.history.remove(0);
+                            }
                             s.history.insert(0, entry);
                             s.selected = 0;
                             // 30 минут моно при 16 кГц занимают около 110 МиБ.
@@ -386,7 +433,7 @@ impl Studio {
                                 // Никогда не вытесняем несохранённый ручной черновик.
                                 if let Some(i) = (1..s.history.len())
                                     .rev()
-                                    .find(|&i| !s.history[i].results.iter().any(Recognition::dirty))
+                                    .find(|&i| !s.history[i].unsaved())
                                 {
                                     s.history.remove(i);
                                 } else {
@@ -395,6 +442,9 @@ impl Studio {
                             }
                         }
                     }
+                }
+                if let Some(msg) = s.mic_notice.take() {
+                    s.status = format!("{msg} Сохраните WAV из журнала.");
                 }
                 cx.notify();
             });
@@ -456,47 +506,109 @@ impl Studio {
         })
         .detach();
     }
-    fn save(&mut self, subtitles: bool, cx: &mut Context<Self>) {
-        let value = if subtitles {
-            self.rec().map(|r| srt(&r.text)).unwrap_or_default()
-        } else {
-            self.editor.read(cx).text().to_string()
+    /// Выбираем окончательный путь до подтверждения перезаписи. Windows
+    /// иногда возвращает имя без расширения. Системный диалог ещё не знает,
+    /// что рядом может существовать запись с добавленным нами суффиксом.
+    fn save(&mut self, kind: Cmd, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(entry) = self.active() else { return };
+        let run_id = entry.id;
+        let index = self.result;
+        let ext = match kind {
+            Cmd::Srt => "srt",
+            Cmd::Wav => "wav",
+            _ => "txt",
         };
-        if value.trim().is_empty() {
+        let text = match kind {
+            Cmd::Srt => self.rec().map(|r| srt(&r.text)).unwrap_or_default(),
+            Cmd::Wav => String::new(),
+            _ => self.editor.read(cx).text().to_string(),
+        };
+        if kind != Cmd::Wav && text.trim().is_empty() {
             self.status = "Пока нечего сохранять".into();
             return;
         }
-        let mut name = PathBuf::from(self.active().map_or("teleGaz", |e| &e.clip.name));
-        let ext = if subtitles { "srt" } else { "txt" };
+        let mut name = PathBuf::from(&entry.clip.name);
         name.set_extension(ext);
-        let audio = self.active().map(|e| e.clip.samples.clone());
-        let index = self.result;
-        let destination = cx.prompt_for_new_path(&crate::root(), name.to_str());
-        cx.spawn(async move |view, cx| {
-            if let Ok(Ok(Some(mut path))) = destination.await {
-                if path.extension().is_none() {
-                    path.set_extension(ext);
+        if kind == Cmd::Wav {
+            // Не подставляем исходный WAV как путь нового экспорта.
+            name = PathBuf::from(format!(
+                "{}-16k.wav",
+                name.file_stem().unwrap_or_default().to_string_lossy()
+            ));
+        }
+        let audio = entry.clip.samples.clone();
+        let recording = entry.clip.recording.clone();
+        let folder = crate::root().join("exports");
+        if fs::create_dir_all(&folder).is_err() {
+            self.status = "Папка экспорта недоступна".into();
+            return;
+        }
+        let destination = cx.prompt_for_new_path(&folder, name.to_str());
+        cx.spawn_in(w, async move |view, cx| {
+            let Ok(Ok(Some(mut path))) = destination.await else {
+                return;
+            };
+            if !path
+                .extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case(ext))
+            {
+                let mut filename = path.into_os_string();
+                filename.push(format!(".{ext}"));
+                path = PathBuf::from(filename);
+            }
+            let replace = path.exists();
+            if replace {
+                let Ok(confirm) = view.update_in(cx, |_, w, cx| {
+                    w.prompt(
+                        PromptLevel::Warning,
+                        "Заменить существующий файл?",
+                        Some(&path.display().to_string()),
+                        &["Отмена", "Заменить"],
+                        cx,
+                    )
+                }) else {
+                    return;
+                };
+                if !matches!(confirm.await, Ok(1)) {
+                    return;
                 }
-                let result = fs::write(&path, &value);
-                let _ = view.update(cx, |s, cx| {
-                    if result.is_ok()
-                        && !subtitles
-                        && let Some(data) = audio
-                        && let Some(e) = s
+            }
+            let Ok(task) = view.update(cx, |_, cx| {
+                cx.background_spawn(async move {
+                    let result = if kind == Cmd::Wav {
+                        crate::exports::write_wav(&path, &audio, replace)
+                    } else {
+                        crate::exports::write_text(&path, &text, replace)
+                    };
+                    (result, path, text)
+                })
+            }) else {
+                return;
+            };
+            let (result, path, text) = task.await;
+            let _ = view.update(cx, |s, cx| {
+                if result.is_ok() {
+                    if kind == Cmd::Wav
+                        && let Some(flag) = recording
+                    {
+                        flag.store(true, Ordering::Relaxed)
+                    }
+                    if kind == Cmd::Save
+                        && let Some(r) = s
                             .history
                             .iter_mut()
-                            .find(|e| Arc::ptr_eq(&e.clip.samples, &data))
-                        && let Some(r) = e.results.get_mut(index)
+                            .find(|e| e.id == run_id)
+                            .and_then(|e| e.results.get_mut(index))
                     {
-                        r.saved = Some(value);
+                        r.saved = Some(text);
                     }
-                    s.status = match result {
-                        Ok(()) => format!("Сохранено / {}", path.display()),
-                        Err(e) => format!("Ошибка сохранения / {e}"),
-                    };
-                    cx.notify()
-                });
-            }
+                }
+                s.status = match result {
+                    Ok(()) => format!("Сохранено / {}", path.display()),
+                    Err(e) => format!("Ошибка сохранения / {e}"),
+                };
+                cx.notify()
+            });
         })
         .detach();
     }
@@ -504,10 +616,27 @@ impl Studio {
         self.stop_sound();
         if let Some(mic) = self.recorder.take() {
             match mic.stop() {
-                Ok(pcm) => self.start(
-                    Input::Ready(Clip::new("Запись с микрофона".into(), pcm)),
-                    cx,
-                ),
+                Ok((pcm, warning)) => {
+                    self.remember(cx);
+                    let mut clip = Clip::new("Запись с микрофона".into(), pcm);
+                    clip.recording = Some(Arc::new(std::sync::atomic::AtomicBool::new(false)));
+                    // Независимый идентификатор нужен даже если пользователь редактирует
+                    // пустую запись до завершения фоновой задачи.
+                    self.next_id += 1;
+                    let id = self.next_id;
+                    self.history
+                        .insert(0, Entry::recording(id, clip.clone(), self.language));
+                    self.selected = 0;
+                    self.result = 0;
+                    self.editor
+                        .update(cx, |v, cx| v.set_text(String::new(), cx));
+                    if store::available(self.mode) {
+                        self.mic_notice = warning;
+                        self.start(Input::Ready(clip), cx);
+                    } else {
+                        self.status="Модель недоступна. Запись в журнале, сохраните WAV или запустите снова.".into()
+                    }
+                }
                 Err(e) => self.status = e,
             }
         } else {
@@ -537,16 +666,11 @@ impl Studio {
     }
     fn guard(&mut self, close: bool, w: &mut Window, cx: &mut Context<Self>) {
         self.remember(cx);
-        if self
-            .history
-            .iter()
-            .any(|e| e.results.iter().any(Recognition::dirty))
-            || self.busy()
-        {
+        if self.history.iter().any(Entry::unsaved) || self.busy() {
             let q = w.prompt(
                 PromptLevel::Warning,
                 "Прервать работу и потерять несохранённые изменения?",
-                Some("Можно вернуться к расшифровке и сохранить её в TXT."),
+                Some("Перед выходом сохраните правки в TXT и нужные записи микрофона в WAV."),
                 &["Вернуться", "Продолжить"],
                 cx,
             );
@@ -580,6 +704,14 @@ impl Studio {
     }
     fn handle(&mut self, c: Cmd, w: &mut Window, cx: &mut Context<Self>) {
         use Cmd::*;
+        if self.page == crate::app::Page::Arcade
+            && matches!(c, Page(_) | Open | Mic | Demo | Run | Clear | Restore(_))
+        {
+            self.preview = None;
+            if self.arcade.ticking() {
+                self.arcade.paused = true
+            }
+        }
         if !matches!(c, Palette | Themes) {
             self.menu = false;
         }
@@ -606,6 +738,7 @@ impl Studio {
             return;
         }
         match c {
+            Game(command) => self.game_cmd(command, cx),
             Open => self.choose(cx),
             Demo => self.demo(cx),
             Mic => self.mic(cx),
@@ -631,7 +764,12 @@ impl Studio {
                     self.status = "Текст скопирован".into();
                 }
             }
-            Save | Srt => self.save(c == Srt, cx),
+            Save | Srt | Wav => self.save(c, w, cx),
+            Unload => {
+                let old = std::mem::take(&mut self.cache);
+                cx.background_spawn(async move { drop(old) }).detach();
+                self.status = "Модели выгружены из памяти".into();
+            }
             Report => {
                 let path = crate::root().join("results/Benchmark.html");
                 if path.exists() {
@@ -651,7 +789,13 @@ impl Studio {
                     cx.open_url("https://github.com/Gazyava-Technologies-LTD/teleGaz");
                 }
             }
-            Panel => self.panel = !self.panel,
+            Panel => {
+                if f32::from(w.viewport_size().width) < 765. {
+                    self.narrow_panel = !self.narrow_panel;
+                } else {
+                    self.panel = !self.panel
+                }
+            }
             ApplyTheme(index) => {
                 if index < THEMES.len() {
                     self.theme = index;
@@ -660,6 +804,9 @@ impl Studio {
             }
             Palette | Themes => {
                 self.menu = c == Themes || !self.menu;
+                if self.menu && self.arcade.ticking() {
+                    self.arcade.paused = true;
+                }
                 self.query.clear();
                 self.themes_only = c == Themes;
                 self.cursor = if self.themes_only { self.theme } else { 0 };
@@ -683,6 +830,7 @@ impl Studio {
                 self.stop_sound();
                 self.ticket = None;
                 self.page = p;
+                self.narrow_panel = false;
                 self.focus.focus(w, cx);
             }
             Model(m) => {
@@ -768,6 +916,8 @@ impl Studio {
                 self.editor
                     .update(cx, |ed, cx| ed.set_text(String::new(), cx));
                 self.history.clear();
+                self.preview = None;
+                self.cache = Default::default();
                 self.pending_file = None;
                 self.page = crate::app::Page::Text;
                 self.status = "Журнал сеанса очищен".into();

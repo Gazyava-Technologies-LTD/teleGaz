@@ -81,6 +81,13 @@ fn main() {
     fs::write(out.join("teleGaz.ico"), icon_file(&frames))
         .expect("Не удалось записать teleGaz.ico");
 
+    // Исходник для Retina нужен только упаковщику .app. Рисуем его из
+    // SVG сразу в максимальном размере, чтобы не растягивать PNG 256×256.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        fs::write(out.join("retina.png"), rasterize(&tree, 1024))
+            .expect("Не удалось создать значок macOS");
+    }
+
     // Отдельная консольная сборка не должна зависеть от компилятора ресурсов.
     // Проверяем целевую ОС, поскольку сам build.rs запускается на машине сборки.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")

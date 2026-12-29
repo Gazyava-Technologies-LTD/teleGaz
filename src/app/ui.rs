@@ -8,6 +8,7 @@ use Cmd::{
 const MENU: &[(Cmd, &str, &str)] = &[
     (Cmd::Page(Page::Models), "Каталог моделей", ""),
     (Themes, "Выбрать тему", "Ctrl T"),
+    (Cmd::Page(Page::Arcade), "Аркада / 42 игры", "Ctrl G"),
     (Open, "Открыть файл", "Ctrl O"),
     (Mic, "Начать или завершить запись", "Ctrl R"),
     (Demo, "Распознать тестовую фразу", ""),
@@ -15,6 +16,8 @@ const MENU: &[(Cmd, &str, &str)] = &[
     (Copy, "Скопировать текст", ""),
     (Save, "Сохранить текст", "Ctrl S"),
     (Srt, "Экспортировать субтитры SRT", ""),
+    (Cmd::Wav, "Сохранить звук в WAV", "Ctrl Shift S"),
+    (Cmd::Unload, "Выгрузить модели из памяти", ""),
     (Cmd::Page(Page::History), "Журнал сеанса", "Ctrl H"),
     (Cmd::Page(Page::Bench), "Показать бенчмарк", ""),
     (Panel, "Показать или скрыть панель", "Ctrl B"),
@@ -60,7 +63,9 @@ impl Studio {
                     .w(px(30.))
                     .child(icon(THEME, t.accent, 15.)),
             )
-            .child(self.tool(Panel, PANEL, "Боковая панель / Ctrl+B", cx))
+            .when(self.page != Page::Arcade, |d| {
+                d.child(self.tool(Panel, PANEL, "Боковая панель / Ctrl+B", cx))
+            })
             .child(self.tool(Min, "M3 9H13", "Свернуть", cx))
             .child(self.tool(Max, "M3 3H13V13H3Z", "Развернуть или восстановить", cx))
             .child(self.tool(Close, "M3 3L13 13M13 3L3 13", "Закрыть", cx))
@@ -82,6 +87,7 @@ impl Studio {
                         "Модели",
                         "M1 4L8 1L15 4L8 7ZM1 8L8 11L15 8M1 12L8 15L15 12",
                     ),
+                    (Page::Arcade, "Аркада", playroom::PAD),
                     (Page::Bench, "Тесты", "M2 2H14V14H2ZM2 6H14M2 10H14M6 6V14"),
                 ]
                 .into_iter()
@@ -155,7 +161,15 @@ impl Studio {
                 ))
                 .child(metric("Слов", r.text.words.to_string(), TEXT))
                 .when_some(r.load, |d, load| {
-                    d.child(metric("Загрузка", format!("{:.0} мс", load * 1000.), TEXT))
+                    d.child(metric(
+                        "Загрузка",
+                        if load == 0. {
+                            "Из памяти".into()
+                        } else {
+                            format!("{:.0} мс", load * 1000.)
+                        },
+                        TEXT,
+                    ))
                 })
                 .child(metric(
                     if r.load.is_some() {
@@ -364,6 +378,19 @@ impl Studio {
                     .gap(px(8.))
                     .child(icon(WAVE, t.accent, 16.))
                     .child(plain(header.to_string()).truncate().min_w_0())
+                    .when(!recording, |d| {
+                        d.child(
+                            self.button(
+                                "export-wave",
+                                Cmd::Wav,
+                                "Сохранить звуковую дорожку / Ctrl+Shift+S",
+                                cx,
+                            )
+                            .text_color(rgb(t.accent))
+                            .px(px(6.))
+                            .child("WAV"),
+                        )
+                    })
                     .child(space())
                     .child(
                         mono(
@@ -761,7 +788,7 @@ impl Studio {
         let t = self.colors();
         let mut list=col().p(px(17.)).gap(px(8.))
          .child(row(32.).child(plain("Журнал сеанса").text_size(px(18.)).font_weight(FontWeight::SEMIBOLD)).child(space()).child(self.button("delete",Clear,"Удалить журнал из оперативной памяти",cx).px(px(6.)).text_color(rgb(CORAL)).child("Очистить")))
-         .child(div().text_color(rgb(MUTE)).child("До 8 последних работ. При выходе аудио и правки исчезнут. Сохраните нужный текст в TXT."));
+         .child(div().text_color(rgb(MUTE)).child("Выберите запись, чтобы сохранить звук в WAV или текст в TXT. Несохранённые диктовки и правки остаются до выхода."));
         for (i, e) in self.history.iter().enumerate() {
             list = list.child(
                 self.button("item", Restore(i), "Открыть в редакторе", cx)
@@ -875,14 +902,25 @@ impl Studio {
     }
     fn key(&mut self, ev: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
+        if self.page == Page::Arcade && !self.menu && !ev.keystroke.modifiers.control {
+            if let Some(command) = self.game_key(key) {
+                cx.stop_propagation();
+                if !ev.is_held || matches!(key, "up" | "down" | "left" | "right") {
+                    self.handle(Cmd::Game(command), w, cx)
+                }
+                return;
+            }
+        }
         if ev.is_held && !self.menu {
             return;
         }
         let command = if ev.keystroke.modifiers.control {
             match key {
                 "o" => Open,
+                "s" if ev.keystroke.modifiers.shift => Cmd::Wav,
                 "s" => Save,
                 "k" => Palette,
+                "g" => Cmd::Page(Page::Arcade),
                 "t" => Themes,
                 "r" => Mic,
                 "enter" => Run,
@@ -1086,7 +1124,9 @@ impl Render for Studio {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.colors();
         let width = f32::from(w.viewport_size().width);
-        let side = self.panel && width >= 765.;
+        let side = self.panel && width >= 765. && self.page != Page::Arcade;
+        let overlay = width < 765. && self.narrow_panel && self.page != Page::Arcade;
+        let height = f32::from(w.viewport_size().height);
         let mut body = col().flex_1().bg(rgb(t.bg));
         if (self.active().is_some() || self.recorder.is_some())
             && matches!(self.page, Page::Text | Page::Timeline | Page::Compare)
@@ -1101,8 +1141,11 @@ impl Render for Studio {
                 Page::Bench => self.bench(cx),
                 Page::History => self.history_view(cx),
                 Page::Models => self.store_page(cx),
+                Page::Arcade => self.playroom(width, height, cx),
             })
-            .child(self.controls(cx));
+            .when(self.page != Page::Arcade || self.busy(), |d| {
+                d.child(self.controls(cx))
+            });
         let status = row(25.)
             .gap(px(8.))
             .px(px(11.))
@@ -1110,7 +1153,17 @@ impl Render for Studio {
             .border_color(rgb(t.line))
             .bg(rgb(t.chrome))
             .text_size(px(12.))
-            .child(plain(self.status.clone()).truncate().min_w_0())
+            .child(
+                plain(
+                    if self.page == Page::Arcade && !self.busy() && self.preview.is_none() {
+                        "teleGaz 1.1   /   Аркада".to_owned()
+                    } else {
+                        self.status.clone()
+                    },
+                )
+                .truncate()
+                .min_w_0(),
+            )
             .child(space())
             .child(
                 mono(format!("{} / 16 kHz", self.language.to_uppercase()), 12.)
@@ -1145,7 +1198,7 @@ impl Render for Studio {
                 }
             }))
             .child(self.chrome(cx))
-            .child(self.tabs(width > 675., cx))
+            .child(self.tabs(width > 780., cx))
             .child(
                 div()
                     .flex()
@@ -1155,6 +1208,19 @@ impl Render for Studio {
                     .when(side, |d| d.child(self.sidebar(cx))),
             )
             .child(status)
+            .when(overlay, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top(px(68.))
+                        .bottom(px(25.))
+                        .right_0()
+                        .flex()
+                        .occlude()
+                        .shadow_lg()
+                        .child(self.sidebar(cx)),
+                )
+            })
             .when(self.menu, |d| d.child(self.palette(cx)))
     }
 }

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="468" viewBox="0 0 1280 468" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, sans-serif">
+  <title id="title">TinyASR A/B prototype on a Ryzen 5 7500F</title>
+  <desc id="description">On 14 Russian FLEURS clips, reopening recognizers took 10.137 seconds and warm reuse took 6.350 seconds. On 12 clips with both models warm, sequential recognition averaged 4.963 seconds and concurrent recognition took 3.635 seconds. Each comparison has its own baseline.</desc>
+  <defs>
+    <linearGradient id="panel" x1="0" x2="1" y1="0" y2="0.5">
+      <stop stop-color="#251e22"/><stop offset="0.39" stop-color="#171a20"/><stop offset="1" stop-color="#15181e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="468" rx="22" fill="url(#panel)"/>
+  <g stroke="#ff9978" stroke-width="3.8" stroke-linecap="round">
+    <path d="M44 36v4 M50 32v12 M56 28v20 M62 34v8 M68 30v16 M74 36v4"/>
+  </g>
+  <text x="91" y="44" fill="#ff9978" font-size="16" font-weight="700" letter-spacing="1.7">TELEGAZ   /   CPU BENCHMARK</text>
+  <text x="40" y="98" fill="#f3f5fa" font-size="40" font-weight="700">TinyASR A/B prototype on a Ryzen 5 7500F</text>
+  <text x="42" y="136" fill="#b6bfce" font-size="20">Russian FLEURS audio   /   INT4 and FP32   /   4 recognition threads   /   Beam width 4</text>
+  <path d="M42 163H1238 M640 187V378 M42 402H1238" stroke="#353c48"/>
+  <g fill="#f3f5fa" font-weight="700" font-size="25">
+    <text x="42" y="209">Reuse loaded models</text>
+    <text x="676" y="209">Run both models together</text>
+  </g>
+  <g fill="#78ddc4" font-weight="700" font-size="25" text-anchor="end">
+    <text x="605" y="209">−37.4%</text><text x="1238" y="209">−26.8%</text>
+  </g>
+  <g fill="#b6bfce" font-size="18">
+    <text x="42" y="242">14 clips   /   175.08 s of audio   /   One model at a time</text>
+    <text x="676" y="242">12 clips   /   157.98 s of audio   /   Both models warm</text>
+  </g>
+  <g fill="#f3f5fa" font-size="20">
+    <text x="42" y="300">Reopen</text><text x="42" y="360">Warm reuse</text>
+    <text x="676" y="300">Sequential</text><text x="676" y="360">Parallel 2 + 2</text>
+  </g>
+  <g fill="#353c48">
+    <rect x="181" y="343" width="308" height="20" rx="4"/><rect x="815" y="343" width="308" height="20" rx="4"/>
+  </g>
+  <g fill="#ff9978">
+    <rect x="181" y="283" width="308" height="20" rx="4"/><rect x="815" y="283" width="308" height="20" rx="4"/>
+  </g>
+  <g fill="#78ddc4">
+    <rect x="181" y="343" width="192.95" height="20" rx="4"/><rect x="815" y="343" width="225.57" height="20" rx="4"/>
+  </g>
+  <g font-size="22" text-anchor="end" font-weight="700">
+    <text x="605" y="300" fill="#ff9978">10.137 s</text><text x="605" y="360" fill="#78ddc4">6.350 s</text>
+    <text x="1238" y="300" fill="#ff9978">4.963 s</text><text x="1238" y="360" fill="#78ddc4">3.635 s</text>
+  </g>
+  <text x="42" y="441" fill="#b6bfce" font-size="19">Each panel uses its own baseline. Timers exclude audio decoding and the desktop interface.</text>
+</svg>
