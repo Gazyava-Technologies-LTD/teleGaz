@@ -34,7 +34,7 @@ for arch in arm64 x64; do
     for item in README.md LICENSE THIRD_PARTY.md licenses/TinyASR-Apache-2.0.txt; do
       grep -Fxq "$name/$item" "$listing"
     done
-    if grep -Ei '(^|/)(models|settings\.json|exports|bench|results|checkpoint|\.git|PRIVACY\.md)(/|$)|\.(wav|mp3|ogg|safetensors|tzf|ckpt|onnx|srt|pdb)$' "$listing"; then
+    if grep -Ei '(^|/)(models|settings\.json|soda\.json|exports|bench|results|checkpoint|\.git|PRIVACY\.md)(/|$)|\.(wav|mp3|ogg|safetensors|tzf|ckpt|onnx|srt|pdb)$' "$listing"; then
       echo "Unexpected file in $archive" >&2
       exit 1
     fi

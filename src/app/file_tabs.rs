@@ -15,10 +15,10 @@ const OK: &str = "M2 8L6 12L14 4";
 
 fn badge(state: &TabState, t: Colors) -> (&'static str, &'static str, u32) {
     match state {
-        TabState::Ready => ("Готово", OK, GREEN),
-        TabState::Failed(_) => ("Ошибка", ALERT, CORAL),
-        TabState::Running => ("Распознавание", WAVE, t.accent),
-        TabState::Queued => ("В очереди", CLOCK, MUTE),
+        TabState::Ready => (tr("Готово", "Done"), OK, GREEN),
+        TabState::Failed(_) => (tr("Ошибка", "Error"), ALERT, CORAL),
+        TabState::Running => (tr("Распознавание", "Transcribing"), WAVE, t.accent),
+        TabState::Queued => (tr("В очереди", "Queued"), CLOCK, MUTE),
     }
 }
 
@@ -91,10 +91,10 @@ impl Studio {
                 file.path
                     .as_ref()
                     .map(|p| p.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| file.name.clone()),
+                    .unwrap_or_else(|| file.display_name().to_owned()),
                 label,
                 if dirty {
-                    " · Не сохранено"
+                    tr(" · Не сохранено", " · Unsaved")
                 } else {
                     ""
                 }
@@ -112,7 +112,7 @@ impl Studio {
                 .overflow_hidden()
                 .child(icon(path, color, 14.))
                 .child(
-                    plain(short_name(&file.name, slot, dirty))
+                    plain(short_name(file.display_name(), slot, dirty))
                         .flex_1()
                         .min_w_0()
                         .truncate()
@@ -140,7 +140,7 @@ impl Studio {
                                     self.button(
                                         "close-file",
                                         Cmd::CloseTab(file.id),
-                                        "Закрыть вкладку / Ctrl+W",
+                                        tr("Закрыть вкладку / Ctrl+W", "Close tab / Ctrl+W"),
                                         cx,
                                     )
                                     .size(px(24.))
@@ -157,16 +157,21 @@ impl Studio {
         strip
             .child(space())
             .child(
-                self.button("file-add", Cmd::Open, "Добавить файлы / Ctrl+O", cx)
-                    .w(px(30.))
-                    .child(icon(PLUS, TEXT, 15.)),
+                self.button(
+                    "file-add",
+                    Cmd::Open,
+                    tr("Добавить файлы / Ctrl+O", "Add files / Ctrl+O"),
+                    cx,
+                )
+                .w(px(30.))
+                .child(icon(PLUS, TEXT, 15.)),
             )
             .when(count > 1, |d| {
                 d.child(
                     self.button(
                         "file-prev",
                         Cmd::NextTab(true),
-                        "Назад / Ctrl+Shift+Tab",
+                        tr("Назад / Ctrl+Shift+Tab", "Previous / Ctrl+Shift+Tab"),
                         cx,
                     )
                     .w(px(26.))
@@ -176,7 +181,7 @@ impl Studio {
                     self.button(
                         "file-count",
                         Cmd::Page(Page::History),
-                        "Все вкладки / Ctrl+H",
+                        tr("Все вкладки / Ctrl+H", "All tabs / Ctrl+H"),
                         cx,
                     )
                     .w(px(counter_width))
@@ -185,9 +190,14 @@ impl Studio {
                     ),
                 )
                 .child(
-                    self.button("file-next", Cmd::NextTab(false), "Вперёд / Ctrl+Tab", cx)
-                        .w(px(26.))
-                        .child(icon(NEXT, MUTE, 14.)),
+                    self.button(
+                        "file-next",
+                        Cmd::NextTab(false),
+                        tr("Вперёд / Ctrl+Tab", "Next / Ctrl+Tab"),
+                        cx,
+                    )
+                    .w(px(26.))
+                    .child(icon(NEXT, MUTE, 14.)),
                 )
             })
     }
@@ -209,55 +219,63 @@ impl Studio {
             }
         }
         let running = self.running_id.is_some();
-        let mut bar =
-            row(34.)
-                .gap(px(if compact { 4. } else { 7. }))
-                .px(px(if compact { 6. } else { 10. }))
-                .bg(rgb(t.bg))
-                .border_b_1()
-                .border_color(rgb(t.line))
-                .child(
-                    self.button(
-                        "queue",
-                        Cmd::Page(Page::History),
+        let mut bar = row(34.)
+            .gap(px(if compact { 4. } else { 7. }))
+            .px(px(if compact { 6. } else { 10. }))
+            .bg(rgb(t.bg))
+            .border_b_1()
+            .border_color(rgb(t.line))
+            .child(
+                self.button(
+                    "queue",
+                    Cmd::Page(Page::History),
+                    tr(
                         "Показать всю очередь / Ctrl+H",
+                        "Show entire queue / Ctrl+H",
+                    ),
+                    cx,
+                )
+                .px(px(5.))
+                .child(icon(HISTORY, MUTE, 14.))
+                .when(!compact, |d| d.child(tr("Очередь", "Queue"))),
+            )
+            .child(
+                mono(
+                    tr_format!("Готово {ready}/{count}", "Done {ready}/{count}"),
+                    12.,
+                )
+                .text_color(rgb(if ready == count { GREEN } else { MUTE })),
+            )
+            .when(failed > 0, |d| {
+                d.child(
+                    self.button(
+                        "failures",
+                        Cmd::Page(Page::History),
+                        tr("Показать ошибки в очереди", "Show queue errors"),
                         cx,
                     )
                     .px(px(5.))
-                    .child(icon(HISTORY, MUTE, 14.))
-                    .when(!compact, |d| d.child("Очередь")),
+                    .child(icon(ALERT, CORAL, 13.))
+                    .child(mono(failed.to_string(), 12.).text_color(rgb(CORAL))),
                 )
-                .child(
-                    mono(format!("Готово {ready}/{count}"), 12.)
-                        .text_color(rgb(if ready == count { GREEN } else { MUTE })),
-                )
-                .when(failed > 0, |d| {
-                    d.child(
-                        self.button(
-                            "failures",
-                            Cmd::Page(Page::History),
-                            "Показать ошибки в очереди",
-                            cx,
-                        )
-                        .px(px(5.))
-                        .child(icon(ALERT, CORAL, 13.))
-                        .child(mono(failed.to_string(), 12.).text_color(rgb(CORAL))),
-                    )
-                });
+            });
         if queued || running || self.paused {
             let title = if self.paused {
-                "Продолжить"
+                tr("Продолжить", "Resume")
             } else {
-                "Пауза"
+                tr("Пауза", "Pause")
             };
             bar = bar.child(
                 self.button(
                     "pause-queue",
                     Cmd::PauseQueue,
                     if self.paused {
-                        "Продолжить очередь"
+                        tr("Продолжить очередь", "Resume queue")
                     } else {
-                        "Приостановить очередь после текущего файла"
+                        tr(
+                            "Приостановить очередь после текущего файла",
+                            "Pause the queue after the current file",
+                        )
                     },
                     cx,
                 )
@@ -276,9 +294,9 @@ impl Studio {
             |d| {
                 d.child(
                     dim(if running {
-                        "Пауза после файла"
+                        tr("Пауза после файла", "Pausing after file")
                     } else {
-                        "На паузе"
+                        tr("На паузе", "Paused")
                     })
                     .truncate(),
                 )
@@ -288,9 +306,9 @@ impl Studio {
             return bar
                 .child(
                     dim(if self.paused && !running {
-                        "Экспорт ждёт продолжения"
+                        tr("Экспорт ждёт продолжения", "Resume to export")
                     } else {
-                        "Экспорт после очереди"
+                        tr("Экспорт после очереди", "Export after queue")
                     })
                     .text_color(rgb(t.accent)),
                 )
@@ -298,29 +316,38 @@ impl Studio {
                     self.button(
                         "cancel-export",
                         Cmd::CancelExport,
-                        "Отменить запланированный экспорт",
+                        tr(
+                            "Отменить запланированный экспорт",
+                            "Cancel scheduled export",
+                        ),
                         cx,
                     )
                     .px(px(6.))
                     .child(icon(REMOVE, MUTE, 13.))
-                    .child("Отменить"),
+                    .child(tr("Отменить", "Cancel")),
                 );
         }
         if self.exporting {
-            return bar.child(dim("Экспорт TXT…").text_color(rgb(t.accent)));
+            return bar.child(dim(tr("Экспорт TXT…", "Exporting TXT…")).text_color(rgb(t.accent)));
         }
         for (cmd, label, symbol, hint) in [
             (
                 Cmd::BatchFolder,
-                "Все TXT",
+                tr("Все TXT", "All TXT"),
                 OPEN,
-                "TXT для каждого файла после обработки / Ctrl+Shift+E",
+                tr(
+                    "TXT для каждого файла после обработки / Ctrl+Shift+E",
+                    "One TXT per file after processing / Ctrl+Shift+E",
+                ),
             ),
             (
                 Cmd::BatchZip,
                 "ZIP",
                 PACK,
-                "Все тексты в одном ZIP после обработки / Ctrl+Alt+E",
+                tr(
+                    "Все тексты в одном ZIP после обработки / Ctrl+Alt+E",
+                    "All transcripts in one ZIP after processing / Ctrl+Alt+E",
+                ),
             ),
         ] {
             bar = bar.child(
@@ -362,30 +389,42 @@ impl Studio {
                     .text_color(rgb(color)),
             )
             .child(
-                plain(file.name.clone())
+                plain(file.display_name().to_owned())
                     .text_size(px(16.))
                     .max_w_full()
                     .truncate(),
             );
         let detail = match &file.state {
-            TabState::Queued if self.paused => {
-                "Очередь приостановлена. Нажмите «Продолжить».".into()
-            }
+            TabState::Queued if self.paused => tr(
+                "Очередь приостановлена. Нажмите «Продолжить».",
+                "Queue paused. Press Resume to continue.",
+            )
+            .into(),
             TabState::Queued if !store::available(self.mode) => {
                 card = card.child(self.action(
                     "queue-models",
                     Cmd::Page(Page::Models),
-                    "Выбрать модель",
+                    tr("Выбрать модель", "Choose model"),
                     OPEN,
                     "",
                     cx,
                 ));
-                "Для распознавания нужна установленная модель.".into()
+                tr(
+                    "Для распознавания нужна установленная модель.",
+                    "Install a model to start transcription.",
+                )
+                .into()
             }
-            TabState::Queued => "Файл будет обработан в порядке очереди.".into(),
-            TabState::Running => {
-                "Можно открыть другую вкладку и отредактировать готовый текст.".into()
-            }
+            TabState::Queued => tr(
+                "Файл будет обработан в порядке очереди.",
+                "This file will be processed in queue order.",
+            )
+            .into(),
+            TabState::Running => tr(
+                "Можно открыть другую вкладку и отредактировать готовый текст.",
+                "You can switch tabs and edit a completed transcript.",
+            )
+            .into(),
             TabState::Failed(reason) => reason.clone(),
             TabState::Ready => return None,
         };
@@ -400,7 +439,7 @@ impl Studio {
             card = card.child(self.action(
                 "retry-file",
                 Cmd::RetryTab(file.id),
-                "Повторить",
+                tr("Повторить", "Retry"),
                 AGAIN,
                 "",
                 cx,
@@ -421,23 +460,28 @@ impl Studio {
         let mut list = col().px(px(14.)).pb(px(12.)).child(
             row(48.)
                 .child(
-                    plain("Файлы и очередь")
+                    plain(tr("Файлы и очередь", "Files and queue"))
                         .text_size(px(18.))
                         .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(space())
                 .child(
-                    self.button("delete", Cmd::Clear, "Очистить журнал и очередь", cx)
-                        .px(px(6.))
-                        .text_color(rgb(CORAL))
-                        .child("Очистить"),
+                    self.button(
+                        "delete",
+                        Cmd::Clear,
+                        tr("Очистить журнал и очередь", "Clear history and queue"),
+                        cx,
+                    )
+                    .px(px(6.))
+                    .text_color(rgb(CORAL))
+                    .child(tr("Очистить", "Clear")),
                 ),
         );
         if self.files.is_empty() {
             list = list.child(row(100.).justify_center().child(self.action(
                 "list-add",
                 Cmd::Open,
-                "Открыть файлы",
+                tr("Открыть файлы", "Open files"),
                 OPEN,
                 "Ctrl O",
                 cx,
@@ -486,7 +530,7 @@ impl Studio {
                     let models = entry
                         .results
                         .iter()
-                        .map(|r| r.label)
+                        .map(Recognition::display_label)
                         .collect::<Vec<_>>()
                         .join(" / ");
                     format!(
@@ -497,7 +541,7 @@ impl Studio {
                         if entry.beam == 0 {
                             String::new()
                         } else {
-                            format!(" · beam {}", entry.beam)
+                            tr_format!(" · ширина поиска {}", " · beam {}", entry.beam)
                         }
                     )
                 })
@@ -509,32 +553,37 @@ impl Studio {
                 }),
         };
         item = item.child(
-            self.button("queue-item", Cmd::SelectTab(file.id), "Открыть вкладку", cx)
-                .flex_1()
-                .min_w_0()
-                .h(px(48.))
-                .justify_start()
-                .px(px(6.))
-                .child(mono(format!("{:02}", i + 1), 12.).text_color(rgb(MUTE)))
-                .child(icon(path, color, 15.))
-                .child(
-                    col()
-                        .flex_1()
-                        .gap(px(2.))
-                        .child(plain(file.name.clone()).truncate())
-                        .child(dim(detail).truncate()),
-                )
-                .when(self.tab_dirty(file.id, cx), |d| {
-                    d.child(plain("●").text_color(rgb(t.accent)))
-                })
-                .child(dim(label).text_color(rgb(color))),
+            self.button(
+                "queue-item",
+                Cmd::SelectTab(file.id),
+                tr("Открыть вкладку", "Open tab"),
+                cx,
+            )
+            .flex_1()
+            .min_w_0()
+            .h(px(48.))
+            .justify_start()
+            .px(px(6.))
+            .child(mono(format!("{:02}", i + 1), 12.).text_color(rgb(MUTE)))
+            .child(icon(path, color, 15.))
+            .child(
+                col()
+                    .flex_1()
+                    .gap(px(2.))
+                    .child(plain(file.display_name().to_owned()).truncate())
+                    .child(dim(detail).truncate()),
+            )
+            .when(self.tab_dirty(file.id, cx), |d| {
+                d.child(plain("●").text_color(rgb(t.accent)))
+            })
+            .child(dim(label).text_color(rgb(color))),
         );
         if matches!(file.state, TabState::Failed(_)) {
             item = item.child(
                 self.button(
                     "queue-retry",
                     Cmd::RetryTab(file.id),
-                    "Повторить распознавание",
+                    tr("Повторить распознавание", "Retry transcription"),
                     cx,
                 )
                 .w(px(30.))
@@ -543,9 +592,14 @@ impl Studio {
         }
         Some(
             item.child(
-                self.button("queue-close", Cmd::CloseTab(file.id), "Закрыть вкладку", cx)
-                    .w(px(27.))
-                    .child(icon(REMOVE, MUTE, 14.)),
+                self.button(
+                    "queue-close",
+                    Cmd::CloseTab(file.id),
+                    tr("Закрыть вкладку", "Close tab"),
+                    cx,
+                )
+                .w(px(27.))
+                .child(icon(REMOVE, MUTE, 14.)),
             ),
         )
     }

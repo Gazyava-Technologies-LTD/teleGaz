@@ -153,8 +153,14 @@ jobs:
           cp -R LICENSE README.md THIRD_PARTY.md licenses docs assets "$name/"
           cp vendor/tinyasr/LICENSE "$name/licenses/TinyASR-Apache-2.0.txt"
           # Source links in the offline manuals point back to this exact commit.
-          for doc in "$name/README.md" "$name/THIRD_PARTY.md" "$name/docs/RU.md"; do
-            sed -E "s~\\]\\((\\.\\./)?(src|vendor|build\\.rs|Cargo|whisper)~](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/\\2~g" "$doc" > "$doc.tmp"
+          project="https://github.com/$GITHUB_REPOSITORY"
+          for doc in "$name/README.md" "$name/THIRD_PARTY.md" "$name/docs/RU.md" "$name/docs/figures/README.md"; do
+            # Keep bundled manuals and figures local. GitHub uses blob for
+            # source files and tree for directories, including web/engine.
+            sed -E \
+              -e "s~\\]\\((\\.\\./)*((src|vendor|web|whisper)/[^)#]*\\.[[:alnum:]]+|vendor/tinyasr/LICENSE|build\\.rs|Cargo\\.(toml|lock))~]($project/blob/$GITHUB_SHA/\\2~g" \
+              -e "s~\\]\\((\\.\\./)*(src|vendor|web|whisper)~]($project/tree/$GITHUB_SHA/\\2~g" \
+              "$doc" > "$doc.tmp"
             mv "$doc.tmp" "$doc"
           done
           case "$PLATFORM" in

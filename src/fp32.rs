@@ -12,6 +12,7 @@
 //! Он создаёт только новый файл. При сбое диска неполный файл может остаться
 //! на месте. Для следующего запуска выберите другое имя.
 
+use crate::i18n::{tr, tr_format};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -28,14 +29,22 @@ pub(super) const INT4_SHA: &str =
 pub(super) const FP32_SHA: &str =
     "c69163f38f00cfe739cbe618854075d58cac326af9710abf48d9a8558e95e835";
 fn read(path: &Path) -> Result<Vec<u8>> {
-    fs::read(path).map_err(|e| format!("Не удалось прочитать «{}». {e}", path.display()).into())
+    fs::read(path).map_err(|e| {
+        tr_format!(
+            "Не удалось прочитать «{}». {e}",
+            "Could not read “{}”. {e}",
+            path.display()
+        )
+        .into()
+    })
 }
 
 fn checked(path: &Path, expected: &str) -> Result<Vec<u8>> {
     let data = read(path)?;
     if hex::encode(Sha256::digest(&data)) != expected {
-        return Err(format!(
+        return Err(tr_format!(
             "Контрольная сумма SHA-256 не совпала для «{}».",
+            "SHA-256 checksum mismatch for “{}”.",
             path.display()
         )
         .into());
@@ -52,8 +61,14 @@ struct Cursor<'a> {
 
 impl<'a> Cursor<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8]> {
-        let end = self.pos.checked_add(n).ok_or("Слишком большой блок.")?;
-        let part = self.data.get(self.pos..end).ok_or("Файл оборван.")?;
+        let end = self
+            .pos
+            .checked_add(n)
+            .ok_or(tr("Слишком большой блок.", "Block too large."))?;
+        let part = self
+            .data
+            .get(self.pos..end)
+            .ok_or(tr("Файл оборван.", "Unexpected end of file."))?;
         self.pos = end;
         Ok(part)
     }
@@ -94,19 +109,25 @@ fn parse_weights<'a>(
     let size = usize::try_from(u64::from_le_bytes(r.take(8)?.try_into()?))?;
     let mut info: Map<String, Value> = serde_json::from_slice(r.take(size)?)?;
     let payload = &data[r.pos..];
-    let metadata = info
-        .remove("__metadata__")
-        .ok_or("Отсутствуют метаданные весов.")?;
+    let metadata = info.remove("__metadata__").ok_or(tr(
+        "Отсутствуют метаданные весов.",
+        "Missing model weight metadata.",
+    ))?;
     let expected = if head { "dequantized" } else { "original" };
     if metadata["weight_origin"] != expected {
-        return Err("Неожиданное происхождение весов.".into());
+        return Err(tr(
+            "Неожиданное происхождение весов.",
+            "Unexpected model weight source.",
+        )
+        .into());
     }
     for (name, spec) in info {
         let [start, end]: [usize; 2] = serde_json::from_value(spec["data_offsets"].clone())?;
         let shape: Vec<u32> = serde_json::from_value(spec["shape"].clone())?;
-        let bytes = payload
-            .get(start..end)
-            .ok_or("Тензор за границами данных.")?;
+        let bytes = payload.get(start..end).ok_or(tr(
+            "Тензор за границами данных.",
+            "Tensor extends beyond the available data.",
+        ))?;
         if spec["dtype"] != "F32"
             || name.starts_with("eou_head.") != head
             || shape
@@ -114,10 +135,14 @@ fn parse_weights<'a>(
                 .try_fold(4usize, |s, &d| s.checked_mul(d as usize))
                 != Some(bytes.len())
         {
-            return Err(format!("Проверьте тип и размеры тензора «{name}».").into());
+            return Err(tr_format!(
+                "Проверьте тип и размеры тензора «{name}».",
+                "Check the type and dimensions of tensor “{name}”."
+            )
+            .into());
         }
         if all.insert(name, Tensor { shape, bytes }).is_some() {
-            return Err("Повторное имя тензора.".into());
+            return Err(tr("Повторное имя тензора.", "Duplicate tensor name.").into());
         }
     }
     Ok(())
@@ -136,9 +161,16 @@ fn skip_values(r: &mut Cursor<'_>, kind: u8, shape: &[u32], bytes: usize) -> Res
             let group = r.u32()? as usize;
             let scale = r.byte()?;
             if group == 0 || !matches!(bits, 4 | 8) || scale > 1 {
-                return Err("Неизвестный формат квантования.".into());
+                return Err(tr(
+                    "Неизвестный формат квантования.",
+                    "Unknown quantization format.",
+                )
+                .into());
             }
-            let rows = *shape.first().ok_or("Нет строк в матрице.")? as usize;
+            let rows = *shape
+                .first()
+                .ok_or(tr("Нет строк в матрице.", "The matrix has no rows."))?
+                as usize;
             let columns = shape[1..].iter().map(|&d| d as usize).product::<usize>();
             let groups = rows * columns.div_ceil(group);
             r.align()?;
@@ -146,7 +178,7 @@ fn skip_values(r: &mut Cursor<'_>, kind: u8, shape: &[u32], bytes: usize) -> Res
             r.align()?;
             r.take(groups * if scale == 1 { 2 } else { 4 })?;
         }
-        _ => return Err("Неизвестный тип блока TZF3.".into()),
+        _ => return Err(tr("Неизвестный тип блока TZF3.", "Unknown TZF3 block type.").into()),
     }
     Ok(())
 }
@@ -165,7 +197,7 @@ fn layout<'a>(
         pos: 0,
     };
     if r.take(4)? != b"TZF3" || config["format"] != "TZF3" {
-        return Err("Ожидался формат TZF3.".into());
+        return Err(tr("Ожидался формат TZF3.", "Expected TZF3 format.").into());
     }
     let mut numeric = Map::new();
     for _ in 0..r.u32()? {
@@ -178,10 +210,14 @@ fn layout<'a>(
     if config["runtime_config"] != Value::Object(numeric)
         || config["text_config"] != Value::Object(text)
     {
-        return Err("Конфигурация сети отличается от шаблона.".into());
+        return Err(tr(
+            "Конфигурация сети отличается от шаблона.",
+            "The network configuration differs from the template.",
+        )
+        .into());
     }
     if r.u32()? != 805 {
-        return Err("Ожидалось 805 тензоров.".into());
+        return Err(tr("Ожидалось 805 тензоров.", "Expected 805 tensors.").into());
     }
     let mut pieces = vec![&template[..r.pos]];
     let mut pos = r.pos;
@@ -193,11 +229,18 @@ fn layout<'a>(
         let shape = (0..r.byte()?)
             .map(|_| r.u32())
             .collect::<Result<Vec<_>>>()?;
-        let tensor = weights
-            .remove(name)
-            .ok_or_else(|| format!("Нет исходных весов для «{name}»."))?;
+        let tensor = weights.remove(name).ok_or_else(|| {
+            tr_format!(
+                "Нет исходных весов для «{name}».",
+                "No source weights for “{name}”."
+            )
+        })?;
         if tensor.shape != shape {
-            return Err(format!("Форма тензора «{name}» отличается от шаблона.").into());
+            return Err(tr_format!(
+                "Форма тензора «{name}» отличается от шаблона.",
+                "The shape of tensor “{name}” differs from the template."
+            )
+            .into());
         }
         pieces.push(&template[start..marker]);
         pieces.push(&[0]);
@@ -218,19 +261,31 @@ fn layout<'a>(
             "simple_lm_proj.weight",
         ]
     {
-        return Err("Не совпал список вспомогательных проекций обучения.".into());
+        return Err(tr(
+            "Не совпал список вспомогательных проекций обучения.",
+            "The list of auxiliary training projections does not match.",
+        )
+        .into());
     }
     let footer = r.pos;
     if r.u32()? != 3104 || tokens.len() != 3104 {
-        return Err("Неверный размер словаря.".into());
+        return Err(tr("Неверный размер словаря.", "Invalid vocabulary size.").into());
     }
     for token in tokens {
         if r.string()? != token {
-            return Err("Словарь отличается от tokens.json.".into());
+            return Err(tr(
+                "Словарь отличается от tokens.json.",
+                "The vocabulary differs from tokens.json.",
+            )
+            .into());
         }
     }
     if r.pos != template.len() {
-        return Err("Лишние байты в конце TZF3.".into());
+        return Err(tr(
+            "Лишние байты в конце TZF3.",
+            "Unexpected trailing bytes in the TZF3 file.",
+        )
+        .into());
     }
     pieces.push(&template[footer..]);
     Ok(pieces)
@@ -245,8 +300,9 @@ fn save_new(path: &Path, pieces: &[&[u8]]) -> Result<()> {
         .write(true)
         .open(path)
         .map_err(|e| {
-            format!(
+            tr_format!(
                 "Не удалось создать «{}». Укажите свободное имя. {e}",
+                "Could not create “{}”. Choose an unused filename. {e}",
                 path.display()
             )
         })?;
@@ -267,14 +323,22 @@ fn save_new(path: &Path, pieces: &[&[u8]]) -> Result<()> {
             let actual = &mut buffer[..part.len()];
             reader.read_exact(actual)?;
             if actual != part {
-                return Err("Байты на диске не совпали с источником.".into());
+                return Err(tr(
+                    "Байты на диске не совпали с источником.",
+                    "The bytes on disk differ from the source.",
+                )
+                .into());
             }
             hash.update(actual);
         }
     }
     let sha = hex::encode(hash.finalize());
     if reader.read(&mut buffer[..1])? != 0 || sha != FP32_SHA {
-        return Err("Ошибка итоговой проверки модели FP32.".into());
+        return Err(tr(
+            "Ошибка итоговой проверки модели FP32.",
+            "Final FP32 model verification failed.",
+        )
+        .into());
     }
     Ok(())
 }
@@ -288,8 +352,9 @@ pub(super) const TOKENS_SHA: &str =
 /// Все источники проверяем ещё раз и при ручном запуске без сети.
 pub(super) fn convert(dir: &Path, input: &Path, output: &Path) -> Result<()> {
     if output.try_exists()? {
-        return Err(format!(
+        return Err(tr_format!(
             "Файл «{}» уже существует. Выберите новое имя.",
+            "“{}” already exists. Choose a new filename.",
             output.display()
         )
         .into());

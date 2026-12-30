@@ -63,7 +63,7 @@ impl Studio {
         self.transfer = Some(ticket.clone());
         let want_pair = std::mem::take(&mut self.pending_pair);
         self.ticket = None;
-        self.status = format!("Подготовка / {}", for_package(id).label());
+        self.status = tr_format!("Подготовка / {}", "Preparing / {}", for_package(id).label());
         self.started = Instant::now();
         let status = Arc::new(AtomicUsize::new(0));
         self.progress = Some(status.clone());
@@ -96,11 +96,17 @@ impl Studio {
                         if !languages(s.mode).contains(&s.language) {
                             s.language = languages(s.mode)[0];
                         }
-                        s.status = format!("Установлено / {}", s.mode.label());
+                        s.status = tr_format!("Установлено / {}", "Installed / {}", s.mode.label());
                         s.preferences();
                         s.advance(cx);
                     }
-                    Ok(()) => s.status = "Не удалось проверить результат загрузки".into(),
+                    Ok(()) => {
+                        s.status = tr(
+                            "Не удалось проверить результат загрузки",
+                            "Could not verify the download",
+                        )
+                        .into()
+                    }
                     Err(err) => s.status = err,
                 }
                 cx.notify();
@@ -112,18 +118,23 @@ impl Studio {
     /// Отдельный индикатор без выдуманного процента на этапе установки библиотек.
     pub(super) fn progress_title(&self) -> String {
         let Some(item) = &self.transfer else {
-            return format!("Распознавание / {}", self.mode.label());
+            return tr_format!("Распознавание / {}", "Transcribing / {}", self.mode.label());
         };
         let bytes = item.received.load(Ordering::Relaxed);
         let total = item.size.load(Ordering::Relaxed);
         let label = for_package(item.id).label();
         if total == 0 {
-            return format!("{label} / подготовка");
+            return tr_format!("{label} / подготовка", "{label} / preparing");
         }
         if bytes >= total {
-            return format!("{label} / проверка");
+            return tr_format!("{label} / проверка", "{label} / verifying");
         }
-        format!("{:.1} / {:.1} МБ", bytes as f64 / 1e6, total as f64 / 1e6)
+        tr_format!(
+            "{:.1} / {:.1} МБ",
+            "{:.1} / {:.1} MB",
+            bytes as f64 / 1e6,
+            total as f64 / 1e6
+        )
     }
     fn model_row(
         &self,
@@ -172,21 +183,23 @@ impl Studio {
                     )
                     .child(dim(detail.to_string()).truncate()),
             )
-            .child(mono(format!("{mb:.1} МБ"), 13.).text_color(rgb(if ready {
-                TEXT
-            } else {
-                MUTE
-            })));
+            .child(
+                mono(tr_format!("{mb:.1} МБ", "{mb:.1} MB"), 13.).text_color(rgb(if ready {
+                    TEXT
+                } else {
+                    MUTE
+                })),
+            );
         if loading {
             top = top.child(
-                mono("Загрузка…", 13.)
+                mono(tr("Загрузка…", "Downloading…"), 13.)
                     .text_color(rgb(BLUE))
                     .w(px(108.))
                     .text_center(),
             );
         } else if active {
             top = top.child(
-                self.action("active", Cmd::Run, "Запустить", PLAY, "", cx)
+                self.action("active", Cmd::Run, tr("Запустить", "Run"), PLAY, "", cx)
                     .w(px(108.)),
             );
         } else if !ready {
@@ -194,7 +207,10 @@ impl Studio {
                 self.button(
                     "get",
                     Cmd::Install(key),
-                    "Показать источник и размер загрузки",
+                    tr(
+                        "Показать источник и размер загрузки",
+                        "Show download source and size",
+                    ),
                     cx,
                 )
                 .w(px(108.))
@@ -204,22 +220,27 @@ impl Studio {
                 .text_color(rgb(t.accent))
                 .bg(rgb(t.tint(11)))
                 .child(icon(DOWNLOAD, t.accent, 14.))
-                .child("Скачать"),
+                .child(tr("Скачать", "Download")),
             );
         } else {
             top = top.child(
-                self.button("select", Cmd::Model(mode), "Использовать эту модель", cx)
-                    .w(px(108.))
-                    .h(px(30.))
-                    .border_1()
-                    .border_color(rgb(t.line))
-                    .child("Выбрать"),
+                self.button(
+                    "select",
+                    Cmd::Model(mode),
+                    tr("Использовать эту модель", "Use this model"),
+                    cx,
+                )
+                .w(px(108.))
+                .h(px(30.))
+                .border_1()
+                .border_color(rgb(t.line))
+                .child(tr("Выбрать", "Select")),
             );
         }
         item = item.child(top);
         if pending {
             let more = if gigaam::name(key).is_some() {
-                "Источник / SberDevices. Для установки нужен uv. Он добавит отдельные Python 3.12, PyTorch CPU и GigaAM из GitHub. Библиотеки требуют дополнительного места на диске.".to_string()
+                tr("Источник / SberDevices. Для установки нужен uv. Он добавит отдельные Python 3.12, PyTorch CPU и GigaAM из GitHub. Библиотеки требуют дополнительного места на диске.", "Source / SberDevices. Installation requires uv. It installs a separate Python 3.12 environment, PyTorch CPU and GigaAM from GitHub. These libraries require additional disk space.").to_string()
             } else {
                 let host = if source == Source::GitHub {
                     "GitHub"
@@ -230,14 +251,19 @@ impl Studio {
                     let dep = if installed(download::INT4) {
                         ""
                     } else {
-                        " Включает INT4 как шаблон конвертации."
+                        tr(
+                            " Включает INT4 как шаблон конвертации.",
+                            " Includes INT4 as a conversion template.",
+                        )
                     };
-                    format!(
-                        "Hugging Face / {mb:.1} МБ. Конвертация FP32 на этом компьютере займёт до 600 МБ на диске.{dep}"
+                    tr_format!(
+                        "Hugging Face / {mb:.1} МБ. Конвертация FP32 на этом компьютере займёт до 600 МБ на диске.{dep}",
+                        "Hugging Face / {mb:.1} MB. Converting FP32 on this computer requires up to 600 MB of disk space.{dep}"
                     )
                 } else {
-                    format!(
-                        "{host} / {mb:.1} МБ. Файлы сохранятся в папке models. После установки распознавание работает без сети."
+                    tr_format!(
+                        "{host} / {mb:.1} МБ. Файлы сохранятся в папке models. После установки распознавание работает без сети.",
+                        "{host} / {mb:.1} MB. Files will be saved in the models folder. Transcription works offline after installation."
                     )
                 }
             };
@@ -254,12 +280,12 @@ impl Studio {
                             .child(
                                 self.button("later", Cmd::Dismiss, "", cx)
                                     .px(px(8.))
-                                    .child("Не сейчас"),
+                                    .child(tr("Не сейчас", "Not now")),
                             )
                             .child(self.action(
                                 "confirm",
                                 Cmd::Confirm(key),
-                                "Начать загрузку",
+                                tr("Начать загрузку", "Start download"),
                                 DOWNLOAD,
                                 "",
                                 cx,
@@ -289,25 +315,29 @@ impl Studio {
                 row(46.)
                     .px(px(10.))
                     .child(
-                        plain("Модели")
+                        plain(tr("Модели", "Models"))
                             .text_size(px(20.))
                             .font_weight(FontWeight::SEMIBOLD),
                     )
                     .child(space())
-                    .child(dim("Загрузка только по кнопке")),
+                    .child(dim(tr(
+                        "Загрузка только по кнопке",
+                        "Downloads only start on request",
+                    ))),
             )
             .when_some(
                 self.files
                     .iter()
                     .find(|f| matches!(f.state, TabState::Queued)),
                 |d, tab| {
-                    let name = format!(
+                    let name = tr_format!(
                         "В очереди {}  /  {}",
+                        "Queued {}  /  {}",
                         self.files
                             .iter()
                             .filter(|f| matches!(f.state, TabState::Queued))
                             .count(),
-                        tab.name
+                        tab.display_name()
                     );
                     d.child(
                         row(43.)
@@ -316,17 +346,27 @@ impl Studio {
                             .bg(rgb(t.select))
                             .child(plain(name).min_w_0().flex_1().truncate())
                             .when(available(self.mode), |r| {
-                                r.child(self.action("queued", Cmd::Run, "Распознать", PLAY, "", cx))
+                                r.child(self.action(
+                                    "queued",
+                                    Cmd::Run,
+                                    tr("Распознать", "Transcribe"),
+                                    PLAY,
+                                    "",
+                                    cx,
+                                ))
                             })
                             .child(
                                 self.button(
                                     "forget",
                                     Cmd::ForgetFile,
-                                    "Убрать ожидающие файлы из очереди",
+                                    tr(
+                                        "Убрать ожидающие файлы из очереди",
+                                        "Remove waiting files from the queue",
+                                    ),
                                     cx,
                                 )
                                 .px(px(7.))
-                                .child("Убрать"),
+                                .child(tr("Убрать", "Remove")),
                             ),
                     )
                 },
@@ -335,22 +375,28 @@ impl Studio {
             .child(self.model_row(
                 Mode::Full,
                 "TinyASR FP32",
-                "RU / EN / UK  /  Полные веса",
+                tr(
+                    "RU / EN / UK  /  Полные веса",
+                    "RU / EN / UK  /  Full weights",
+                ),
                 253.129917,
                 cx,
             ))
             .child(self.model_row(
                 Mode::Quick,
                 "TinyASR INT4",
-                "RU / EN / UK  /  Быстрый режим",
+                tr(
+                    "RU / EN / UK  /  Быстрый режим",
+                    "RU / EN / UK  /  Fast mode",
+                ),
                 38.257705,
                 cx,
             ))
-            .child(title("Другие движки"));
+            .child(title(tr("Другие движки", "Other engines")));
         for m in download::CATALOG.iter().filter(|m| m.whisper) {
             list = list.child(self.model_row(
                 Mode::Extra(m.id),
-                m.title,
+                m.title(),
                 "OpenAI / Hugging Face / Candle CPU",
                 m.bytes as f64 / 1e6,
                 cx,
@@ -372,12 +418,12 @@ impl Studio {
                 .border_b_1()
                 .border_color(rgb(t.line))
                 .child(
-                    plain("Языки TinyASR")
+                    plain(tr("Языки TinyASR", "TinyASR languages"))
                         .text_color(rgb(t.accent))
                         .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(space())
-                .child(dim("Источник"))
+                .child(dim(tr("Источник", "Source")))
                 .child(div().w(px(212.)).child(self.options(
                     &[
                         (
@@ -397,7 +443,7 @@ impl Studio {
         for m in download::CATALOG.iter().filter(|m| !m.whisper) {
             list = list.child(self.model_row(
                 Mode::Extra(m.id),
-                m.title,
+                m.title(),
                 &format!("{} / Telegram", m.id.to_uppercase()),
                 m.bytes as f64 / 1e6,
                 cx,

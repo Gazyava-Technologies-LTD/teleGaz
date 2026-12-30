@@ -74,7 +74,8 @@ header { height:84px }
 .brand { font-size:22px; font-weight:740; letter-spacing:-.06em; gap:9px }
 .brand img { width:34px }
 .brand span { color:var(--quiet); font-size:16px; font-weight:430; letter-spacing:-.04em; margin-left:-3px; margin-top:3px }
-nav { gap:21px; font-size:14px; font-weight:500 }
+nav { gap:5px; font-size:14px; font-weight:500 }
+nav a { margin-right:12px }
 nav button { color:var(--quiet) }
 main { width:min(810px,91%); margin:clamp(30px,7vh,100px) auto 50px }
 .heading { justify-content:space-between; margin-bottom:22px }
@@ -129,12 +130,65 @@ progress::-webkit-progress-bar { background:var(--hover) }
 progress::-webkit-progress-value { background:var(--coral) }
 .exports { justify-content:flex-end; padding-top:14px; border-top:1px solid var(--line); gap:9px }
 .exports small { margin-right:auto; font-size:12px; color:var(--quiet) }
+
+/* Обе страницы настроек используют палитру редактора. Прокручивается только
+   панель, даже если на телефоне открыта экранная клавиатура. */
+.settings-overlay { position:fixed; z-index:40; inset:0; background:#14110f52; backdrop-filter:blur(3px) }
+.settings-panel {
+  position:fixed; z-index:41; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(475px,calc(100% - 28px)); max-height:calc(100dvh - 28px);
+  overflow:auto; overscroll-behavior:contain; padding:0 24px 18px;
+  background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:19px;
+  box-shadow:0 16px 70px #100d0b26; outline:none;
+}
+.settings-panel svg { width:17px; height:17px; stroke-width:1.75; flex:none }
+.settings-heading, .settings-row, .settings-row strong, .choice, .choice button, .about-logo {
+  display:flex; align-items:center; gap:9px;
+}
+.settings-heading {
+  position:sticky; top:0; background:var(--paper); z-index:1; padding:19px 0 16px;
+  border-bottom:1px solid var(--line); margin-bottom:22px;
+}
+.settings-heading h2 { font-size:21px; margin-right:auto }
+.settings-heading button, .settings-row strong svg, .about-button>svg { color:var(--quiet) }
+.settings-heading button:first-child { margin-left:-7px }
+.settings-heading button:last-child { margin-right:-7px }
+.settings-row { width:100%; justify-content:space-between; flex-wrap:wrap }
+.settings-row strong { font-weight:555; letter-spacing:-.02em }
+.choice { gap:2px; padding:3px; border-radius:10px; background:var(--hover) }
+.choice button {
+  justify-content:center; min-height:32px; min-width:86px; padding:4px 9px;
+  font-size:13px; font-weight:530; gap:5px; color:var(--quiet); border-radius:7px;
+}
+.choice button:hover { color:var(--ink) }
+.choice button[aria-pressed=true] { color:var(--ink); background:var(--paper); box-shadow:0 1px 3px #100d0b17 }
+.choice svg { width:15px; height:15px }
+.settings-hint, .about-summary { color:var(--quiet); font-size:13px; margin-top:9px }
+.theme-row { margin:18px 0 20px; padding-bottom:21px; border-bottom:1px solid var(--line) }
+.about-button { border-radius:9px; padding:10px; margin:-8px -10px -2px; width:calc(100% + 20px) }
+.about-button:hover, .about-links a:hover { background:var(--hover) }
+.about-logo { gap:14px }
+.about-logo img { width:51px }
+.about-logo strong { font-size:23px; letter-spacing:-.05em; font-weight:700 }
+.about-logo small { display:block; font-size:12px; color:var(--quiet) }
+.about-summary { margin:12px 0 18px }
+.update-section { border-block:1px solid var(--line); padding:16px 0; margin-bottom:12px }
+.update-section [data-slot=button] { font-size:13px }
+.release-result:not(:empty) { margin-top:10px; color:var(--quiet); font-size:13px }
+.release-result a { color:var(--good); font-weight:520 }
+.release-result a:hover { text-decoration:underline }
+.about-links a { width:100%; padding:9px; gap:10px; color:var(--ink); border-radius:9px }
+.about-links svg { color:var(--quiet) }
+.about-links svg:last-child { margin-left:auto; width:15px; height:15px }
+.credits { border-top:1px solid var(--line); color:var(--quiet); margin-top:12px; padding-top:16px; text-align:center; font-size:12px }
+.credits div { margin-top:7px; color:var(--ink); font-weight:610; font-size:13px }
 @media (max-width:620px) {
   header { height:68px }
   .brand { font-size:20px; gap:7px }
   .brand span { font-size:15px }
   .brand img { width:30px }
-  nav { font-size:13px; gap:10px }
+  nav { font-size:13px; gap:3px }
+  nav a { margin-right:3px }
   main { margin-top:36px }
   main:has(.opened) { margin-top:14px }
   h1 { font-size:24px }
@@ -161,12 +215,23 @@ progress::-webkit-progress-value { background:var(--coral) }
   .waiting { font-size:14px }
 }
 @media (max-width:480px) { .model-button span { display:none } }
+@media (max-width:460px) {
+  .settings-panel { padding:0 18px 16px }
+  .settings-heading { padding:15px 0 13px; margin-bottom:18px }
+  .settings-row:not(.about-button) { flex-direction:column; align-items:stretch }
+  .choice button { flex:1; min-height:36px }
+  .settings-hint { font-size:12px }
+  .update-section [data-slot=button] { min-height:38px }
+}
 @media (max-width:355px) {
   .actions [data-slot=button] { padding:0 8px; font-size:12px }
   .heading button svg:first-child { display:none }
   .heading button { padding:0 5px }
   h1 { font-size:21px }
   nav a svg { display:none }
+  nav { gap:0 }
+  .brand { gap:4px }
+  .brand span { margin-left:0 }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition:none !important; animation:none !important }

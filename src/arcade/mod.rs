@@ -9,18 +9,32 @@ pub mod prizes;
 use self::core::{Action, Rng, View};
 
 pub const COUNT: usize = 42;
-pub const GROUPS: [(&str, std::ops::Range<usize>); 4] = [
+const GROUPS: [(&str, std::ops::Range<usize>); 4] = [
     ("Удача", 0..6),
     ("Логика", 6..18),
     ("Реакция", 18..30),
     ("Слова и счёт", 30..42),
 ];
+const GROUPS_EN: [(&str, std::ops::Range<usize>); 4] = [
+    ("Luck", 0..6),
+    ("Logic", 6..18),
+    ("Reflexes", 18..30),
+    ("Words & Math", 30..42),
+];
+pub fn groups() -> &'static [(&'static str, std::ops::Range<usize>)] {
+    if crate::i18n::english() {
+        &GROUPS_EN
+    } else {
+        &GROUPS
+    }
+}
+
 pub fn title(i: usize) -> (&'static str, &'static str) {
     match i {
-        0..=5 => luck::LIST[i],
-        6..=17 => logic::LIST[i - 6],
-        18..=29 => action::LIST[i - 18],
-        30..=41 => mind::LIST[i - 30],
+        0..=5 => luck::list()[i],
+        6..=17 => logic::list()[i - 6],
+        18..=29 => action::list()[i - 18],
+        30..=41 => mind::list()[i - 30],
         _ => ("", ""),
     }
 }
@@ -76,6 +90,12 @@ impl Default for Arcade {
     }
 }
 impl Arcade {
+    /// Смена языка обновляет надписи даже на паузе, не делая хода.
+    pub fn refresh_language(&mut self) {
+        if let Some(game) = &self.game {
+            self.frame = game.view();
+        }
+    }
     pub fn home(&mut self, group: usize) {
         self.index = None;
         self.game = None;

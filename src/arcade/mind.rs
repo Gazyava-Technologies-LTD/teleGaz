@@ -1,8 +1,9 @@
 //! Короткие игры со словами, счётом и памятью. Все задания и ответы
 //! входят в поставку. Единственный источник случайности — начальное зерно.
 use super::core::*;
+use crate::i18n::{tr, tr_format};
 
-pub const LIST: [(&str, &str); 12] = [
+const LIST: [(&str, &str); 12] = [
     ("Словомешалка", "Соберите слово по подсказке"),
     ("За кадром", "Откройте слово по буквам"),
     ("Мудрость вразбивку", "Верните слова на свои места"),
@@ -16,6 +17,27 @@ pub const LIST: [(&str, &str); 12] = [
     ("Три знака", "Подберите действия для цели"),
     ("Строка в эфире", "Отыщите слово по прямой"),
 ];
+const LIST_EN: [(&str, &str); 12] = [
+    ("Word Mixer", "Solve the anagram using the clue"),
+    ("Off Camera", "Reveal a word letter by letter"),
+    ("Scrambled Wisdom", "Put the words back in order"),
+    ("Secret Agent", "Spot the letter that stands out"),
+    ("Two Directions", "Read the word or follow the arrow"),
+    ("Mystery Number", "Narrow it down in seven moves"),
+    ("Mental Math", "Add numbers from memory"),
+    ("Echo", "Repeat the flashes in order"),
+    ("Magic Fifteen", "Make eight equal sums"),
+    ("Announcer", "Find the stressed vowel"),
+    ("Three Signs", "Pick operations to reach the goal"),
+    ("On the Air", "Find a word in a straight line"),
+];
+pub fn list() -> &'static [(&'static str, &'static str)] {
+    if crate::i18n::english() {
+        &LIST_EN
+    } else {
+        &LIST
+    }
+}
 
 // Регистр и Ё важны. В словаре только заглавные буквы русского алфавита.
 // Подсказка остаётся на экране, даже когда игрок ошибается.
@@ -37,7 +59,27 @@ const WORDS: &[(&str, &str)] = &[
     ("ПРЯНИК", "Сладкая пара кнуту"),
     ("КОМАР", "Пищит у уха летней ночью"),
 ];
+const WORDS_EN: &[(&str, &str)] = &[
+    ("BAGEL", "A ring-shaped bread"),
+    ("CAPYBARA", "The world’s largest rodent"),
+    ("DUMPLING", "A pocket of dough filled with meat"),
+    ("HAMSTER", "A master of stuffing its cheeks"),
+    ("SCARF", "Keeps your neck warm in winter"),
+    ("PARROT", "A bird that likes to repeat things"),
+    ("MIC", "Picks up a voice in a studio"),
+    ("KARAOKE", "Sing along to a backing track"),
+    ("CACTUS", "A prickly plant on the windowsill"),
+    ("HEDGEHOG", "A prickly woodland animal"),
+    ("BOOT", "Winter footwear"),
+    ("DRUM", "An instrument played with sticks"),
+    ("POPCORN", "A noisy snack at the movies"),
+    ("SQUIRREL", "A nut collector with a bushy tail"),
+    ("COOKIE", "A sweet treat with tea"),
+    ("MOSQUITO", "Buzzes in your ear on a summer night"),
+];
+
 const ABC: &str = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
+const ABC_EN: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const SAYINGS: &[&str] = &[
     "Делу время потехе час",
     "Семь раз отмерь один раз отрежь",
@@ -47,6 +89,29 @@ const SAYINGS: &[&str] = &[
     "Смех без причины признак дурачины",
     "Сделал дело гуляй смело",
     "Старый друг лучше новых двух",
+];
+const SAYINGS_EN: &[&str] = &[
+    "Business before pleasure",
+    "Measure twice cut once",
+    "Slow and steady wins the race",
+    "Actions speak louder than words",
+    "Every cloud has a silver lining",
+    "Look before you leap",
+    "Practice makes perfect",
+    "Better late than never",
+];
+
+const TWINS_EN: &[(char, char)] = &[
+    ('O', 'Q'),
+    ('C', 'G'),
+    ('E', 'F'),
+    ('M', 'N'),
+    ('P', 'R'),
+    ('I', 'J'),
+    ('D', 'O'),
+    ('V', 'W'),
+    ('B', 'R'),
+    ('H', 'N'),
 ];
 const TWINS: &[(char, char)] = &[
     ('Ш', 'Щ'),
@@ -83,6 +148,11 @@ const ACCENTS: &[&str] = &[
     "досУг",
     "портфЕль",
     "цепОчка",
+];
+const ACCENTS_EN: &[&str] = &[
+    "banAna", "rAbbit", "potAto", "lemonAde", "tomOrrow", "hotEl", "tomAto", "pAper", "mUsic",
+    "redUce", "wIndow", "sAlad", "cOmma", "arrIve", "pIlot", "expEct", "sUmmer", "relAx", "begIn",
+    "remEmber",
 ];
 
 /// В каждой партии хранится ровно одно состояние. Индексы клеток везде
@@ -157,10 +227,44 @@ enum Game {
         tries: usize,
     },
 }
+
+/// Зафиксируем язык головоломки в момент начала партии. Иначе при смене
+/// языка перемешанные буквы перестанут соответствовать ответу. Команды,
+/// счёт и подсказки интерфейса следуют за текущей локалью при отрисовке.
+struct Dictionary {
+    words: &'static [(&'static str, &'static str)],
+    abc: &'static str,
+    sayings: &'static [&'static str],
+    twins: &'static [(char, char)],
+    accents: &'static [&'static str],
+    vowels: &'static str,
+    hidden: &'static [&'static str],
+}
+const RU: Dictionary = Dictionary {
+    words: WORDS,
+    abc: ABC,
+    sayings: SAYINGS,
+    twins: TWINS,
+    accents: ACCENTS,
+    vowels: "аеёиоуыэюяАЕЁИОУЫЭЮЯ",
+    hidden: HIDDEN,
+};
+const EN: Dictionary = Dictionary {
+    words: WORDS_EN,
+    abc: ABC_EN,
+    sayings: SAYINGS_EN,
+    twins: TWINS_EN,
+    accents: ACCENTS_EN,
+    vowels: "aeiouAEIOU",
+    hidden: HIDDEN_EN,
+};
+
 pub struct Set {
+    dictionary: &'static Dictionary,
+
     game: Game,
     rng: Rng,
-    note: String,
+    note: Note,
     finished: bool,
 }
 
@@ -184,6 +288,7 @@ fn glyphs(pile: &[char], picked: &[usize]) -> String {
     picked.iter().map(|&i| pile[i]).collect()
 }
 const SIGNS: [&str; 4] = ["←", "↑", "→", "↓"];
+const DIRECTIONS_EN: [&str; 4] = ["LEFT", "UP", "RIGHT", "DOWN"];
 const DIRECTIONS: [&str; 4] = ["ВЛЕВО", "ВВЕРХ", "ВПРАВО", "ВНИЗ"];
 const OPS: [&str; 3] = ["+", "−", "×"];
 fn calc(nums: &[i32; 4], ops: &[usize]) -> i32 {
@@ -243,10 +348,14 @@ const HIDDEN: &[&str] = &[
     "СОЛНЦЕ",
     "РАДУГА",
 ];
-fn grid(r: &mut Rng, word: &str) -> Vec<char> {
+const HIDDEN_EN: &[&str] = &[
+    "KETTLE", "KITTEN", "LILAC", "SUBWAY", "RIVER", "COMET", "WHISTLE", "GUITAR", "SUN", "RAINBOW",
+];
+
+fn grid(r: &mut Rng, word: &str, alphabet: &str) -> Vec<char> {
     // Выбор первой клетки с учётом длины и направления исключает перенос
     // через границу строки. Допускаются оба порядка чтения на восьми лучах.
-    let alphabet: Vec<_> = ABC.chars().collect();
+    let alphabet: Vec<_> = alphabet.chars().collect();
     let mut board: Vec<_> = (0..SIDE * SIDE)
         .map(|_| alphabet[r.roll(alphabet.len())])
         .collect();
@@ -295,11 +404,16 @@ const FLASH: usize = 8;
 const READY: usize = 13;
 impl Set {
     pub fn new(index: usize, seed: u64) -> Self {
+        let dictionary = if crate::i18n::english() { &EN } else { &RU };
+        Self::with_dictionary(index, seed, dictionary)
+    }
+
+    fn with_dictionary(index: usize, seed: u64, dictionary: &'static Dictionary) -> Self {
         let mut r = Rng(seed);
         let game = match index {
             0 => {
-                let id = r.roll(WORDS.len());
-                let letters: Vec<_> = WORDS[id].0.chars().collect();
+                let id = r.roll(dictionary.words.len());
+                let letters: Vec<_> = dictionary.words[id].0.chars().collect();
                 Game::Letters {
                     id,
                     pile: scramble(&mut r, &letters),
@@ -308,12 +422,14 @@ impl Set {
                 }
             }
             1 => Game::Mask {
-                id: r.roll(WORDS.len()),
+                id: r.roll(dictionary.words.len()),
                 known: vec![],
                 misses: 0,
             },
             2 => {
-                let answer: Vec<_> = SAYINGS[r.roll(SAYINGS.len())].split_whitespace().collect();
+                let answer: Vec<_> = dictionary.sayings[r.roll(dictionary.sayings.len())]
+                    .split_whitespace()
+                    .collect();
                 let tiles = scramble(&mut r, &answer);
                 Game::Saying {
                     answer,
@@ -323,7 +439,7 @@ impl Set {
                 }
             }
             3 => Game::Spy {
-                pairs: sample(&mut r, TWINS.len(), 5),
+                pairs: sample(&mut r, dictionary.twins.len(), 5),
                 odd: r.roll(36),
                 misses: 0,
             },
@@ -374,7 +490,7 @@ impl Set {
                 }
             }
             9 => Game::Stress {
-                ids: sample(&mut r, ACCENTS.len(), 6),
+                ids: sample(&mut r, dictionary.accents.len(), 6),
                 points: 0,
             },
             10 => {
@@ -390,8 +506,8 @@ impl Set {
                 }
             }
             _ => {
-                let ids = sample(&mut r, HIDDEN.len(), 3);
-                let board = grid(&mut r, HIDDEN[ids[2]]);
+                let ids = sample(&mut r, dictionary.hidden.len(), 3);
+                let board = grid(&mut r, dictionary.hidden[ids[2]], dictionary.abc);
                 Game::Search {
                     board,
                     ids,
@@ -401,9 +517,10 @@ impl Set {
             }
         };
         Self {
+            dictionary,
             game,
             rng: r,
-            note: String::new(),
+            note: Note::default(),
             finished: false,
         }
     }
@@ -415,6 +532,7 @@ impl Set {
             return;
         }
         use Action::*;
+        let dictionary = self.dictionary;
         let note = &mut self.note;
         let r = &mut self.rng;
         match &mut self.game {
@@ -435,31 +553,38 @@ impl Set {
                 note.clear();
                 if picked.len() == pile.len() {
                     *attempts += 1;
-                    self.finished = glyphs(pile, picked) == WORDS[*id].0;
+                    self.finished = glyphs(pile, picked) == dictionary.words[*id].0;
                     *note = if self.finished {
-                        "Получилось!"
+                        Note::new("Получилось!", "You got it!")
                     } else {
-                        "Пока не сходится. Отмените букву."
-                    }
-                    .into();
+                        Note::new(
+                            "Пока не сходится. Отмените букву.",
+                            "Not quite. Undo a letter.",
+                        )
+                    };
                 }
             }
             Game::Mask { id, known, misses } => {
                 let Cell(i) = a else { return };
-                let Some(c) = ABC.chars().nth(i) else { return };
+                let Some(c) = dictionary.abc.chars().nth(i) else {
+                    return;
+                };
                 if known.contains(&c) {
                     return;
                 }
                 known.push(c);
-                let word = WORDS[*id].0;
+                let word = dictionary.words[*id].0;
                 if !word.contains(c) {
                     *misses += 1
                 }
                 if word.chars().all(|l| known.contains(&l)) {
-                    *note = format!("Угадано! {word}");
+                    *note = note!("Угадано! {word}", "You got it! {word}");
                     self.finished = true;
                 } else if *misses == 6 {
-                    *note = format!("Попытки закончились. Ответ — {word}");
+                    *note = note!(
+                        "Попытки закончились. Ответ — {word}",
+                        "Out of guesses. The answer was {word}"
+                    );
                     self.finished = true;
                 }
             }
@@ -473,14 +598,14 @@ impl Set {
                 swap(tiles, selected, i, moves);
                 if tiles == answer {
                     self.finished = true;
-                    *note = "Всё на своих местах!".into();
+                    *note = Note::new("Всё на своих местах!", "Everything is in place!");
                 }
             }
             Game::Spy { pairs, odd, misses } => {
                 let Cell(i @ 0..36) = a else { return };
                 if i == *odd {
                     pairs.pop();
-                    *note = "Шпион найден!".into();
+                    *note = Note::new("Шпион найден!", "Spy found!");
                     if pairs.is_empty() {
                         self.finished = true
                     } else {
@@ -488,10 +613,13 @@ impl Set {
                     }
                 } else {
                     *misses += 1;
-                    *note = "Эта буква как все.".into();
+                    *note = Note::new("Эта буква как все.", "That letter matches the others.");
                     if *misses == 3 {
                         self.finished = true;
-                        *note = "Три промаха. Шпион подсвечен.".into()
+                        *note = Note::new(
+                            "Три промаха. Шпион подсвечен.",
+                            "Three misses. The spy is highlighted.",
+                        )
                     }
                 }
             }
@@ -513,14 +641,14 @@ impl Set {
                 let expected = if *read { *word } else { *sign };
                 if i == expected {
                     *points += 1;
-                    *note = "Верно!".into()
+                    *note = Note::new("Верно!", "Correct!")
                 } else {
-                    *note = format!("Нужно было {}", SIGNS[expected]);
+                    *note = note!("Нужно было {}", "The answer was {}", SIGNS[expected]);
                 }
                 *done += 1;
                 if *done == 10 {
                     self.finished = true;
-                    *note = format!("Верно {} из 10", *points);
+                    *note = note!("Верно {} из 10", "{} out of 10 correct", *points);
                 } else {
                     *word = r.roll(4);
                     *sign = r.roll(4);
@@ -541,16 +669,20 @@ impl Set {
                 tried.push(n);
                 if n == *goal {
                     self.finished = true;
-                    *note = format!("Угадали! Это {n}.")
+                    *note = note!("Угадали! Это {n}.", "You got it! It’s {n}.")
                 } else if tried.len() == 7 {
                     self.finished = true;
-                    *note = format!("Ходы кончились. Было загадано {}", *goal)
+                    *note = note!(
+                        "Ходы кончились. Было загадано {}",
+                        "Out of moves. The number was {}",
+                        *goal
+                    )
                 } else if n < *goal {
                     *lo = n + 1;
-                    *note = format!("Больше {n}")
+                    *note = note!("Больше {n}", "Higher than {n}")
                 } else {
                     *hi = n - 1;
-                    *note = format!("Меньше {n}")
+                    *note = note!("Меньше {n}", "Lower than {n}")
                 }
             }
             Game::Sum {
@@ -578,13 +710,16 @@ impl Set {
                         let total = terms.iter().sum::<i32>();
                         if answer.parse::<i32>().ok() == Some(total) {
                             self.finished = true;
-                            *note = format!("Сумма верна! {total}")
+                            *note = note!("Сумма верна! {total}", "Correct sum! {total}")
                         } else if *tries >= 3 {
                             self.finished = true;
-                            *note = format!("Три промаха. Сумма равна {total}")
+                            *note = note!(
+                                "Три промаха. Сумма равна {total}",
+                                "Three misses. The sum was {total}"
+                            )
                         } else {
                             answer.clear();
-                            *note = "Проверьте сумму.".into()
+                            *note = Note::new("Проверьте сумму.", "Check your sum.")
                         }
                     }
                     Button(2) => {
@@ -615,23 +750,30 @@ impl Set {
                     *cursor = 0;
                     if *misses == 3 {
                         self.finished = true;
-                        *note = "Три промаха. Попробуйте ещё раз.".into();
+                        *note = Note::new(
+                            "Три промаха. Попробуйте ещё раз.",
+                            "Three misses. Try again.",
+                        );
                     } else {
                         *ticks = 0;
-                        *note = "Повторяем ту же цепочку.".into();
+                        *note =
+                            Note::new("Повторяем ту же цепочку.", "Repeating the same sequence.");
                     }
                 } else {
                     *cursor += 1;
-                    *note = format!("Принято {} из {}", *cursor, path.len());
+                    *note = note!("Принято {} из {}", "Entered {} of {}", *cursor, path.len());
                     if *cursor == path.len() {
                         if path.len() == 6 {
                             self.finished = true;
-                            *note = "Шесть вспышек без ошибки!".into()
+                            *note = Note::new(
+                                "Шесть вспышек без ошибки!",
+                                "Six flashes without a mistake!",
+                            )
                         } else {
                             path.push(r.roll(9));
                             *ticks = 0;
                             *cursor = 0;
-                            *note = "Добавляем одну вспышку.".into();
+                            *note = Note::new("Добавляем одну вспышку.", "Adding one flash.");
                         }
                     }
                 }
@@ -645,22 +787,22 @@ impl Set {
                 swap(tiles, selected, i, moves);
                 if count(tiles) == 8 {
                     self.finished = true;
-                    *note = "Все восемь сумм равны 15!".into()
+                    *note = Note::new("Все восемь сумм равны 15!", "All eight sums equal 15!")
                 }
             }
             Game::Stress { ids, points } => {
                 let Cell(i) = a else { return };
-                let word = ACCENTS[*ids.last().unwrap()];
+                let word = dictionary.accents[*ids.last().unwrap()];
                 let Some(c) = word.chars().nth(i) else { return };
-                if !"аеёиоуыэюяАЕЁИОУЫЭЮЯ".contains(c) {
-                    *note = "Выберите гласную.".into();
+                if !dictionary.vowels.contains(c) {
+                    *note = Note::new("Выберите гласную.", "Choose a vowel.");
                     return;
                 }
                 if c.is_uppercase() {
                     *points += 1;
-                    *note = format!("Верно! {word}")
+                    *note = note!("Верно! {word}", "Correct! {word}")
                 } else {
-                    *note = format!("Правильно — {word}")
+                    *note = note!("Правильно — {word}", "Correct answer: {word}")
                 }
                 ids.pop();
                 self.finished = ids.is_empty();
@@ -684,11 +826,10 @@ impl Set {
                     *attempts += 1;
                     self.finished = calc(nums, ops) == *goal;
                     *note = if self.finished {
-                        "Точно в цель!"
+                        Note::new("Точно в цель!", "Right on target!")
                     } else {
-                        "Мимо. Замените знак."
+                        Note::new("Мимо. Замените знак.", "Missed. Change a sign.")
                     }
-                    .into()
                 }
             }
             Game::Search {
@@ -710,17 +851,17 @@ impl Set {
                     return;
                 }
                 *tries += 1;
-                let word = HIDDEN[*ids.last().unwrap()];
+                let word = dictionary.hidden[*ids.last().unwrap()];
                 if found(board, start, i, word) {
                     ids.pop();
-                    *note = format!("Найдено слово {word}!");
+                    *note = note!("Найдено слово {word}!", "You found {word}!");
                     if let Some(&next) = ids.last() {
-                        *board = grid(r, HIDDEN[next]);
+                        *board = grid(r, dictionary.hidden[next], dictionary.abc);
                     } else {
                         self.finished = true;
                     }
                 } else {
-                    *note = "Попробуйте другую линию.".into()
+                    *note = Note::new("Попробуйте другую линию.", "Try another line.")
                 }
             }
         }
@@ -729,10 +870,11 @@ impl Set {
     /// Отрисовка не потребляет случайных чисел и не продвигает часы.
     /// При скрытии экрана достаточно перестать посылать Tick.
     pub fn view(&self) -> View {
+        let dictionary = self.dictionary;
         use Tone::*;
         let mut v = View {
             finished: self.finished,
-            status: self.note.clone(),
+            status: self.note.to_string(),
             cols: 1,
             ..View::default()
         };
@@ -743,7 +885,11 @@ impl Set {
                 picked,
                 attempts,
             } => {
-                v.prompt = format!("{}. Нажимайте буквы по порядку.", WORDS[*id].1);
+                v.prompt = tr_format!(
+                    "{}. Нажимайте буквы по порядку.",
+                    "{}. Click the letters in order.",
+                    dictionary.words[*id].1
+                );
                 v.cols = pile.len();
                 for (i, c) in pile.iter().enumerate() {
                     v.cells.push(Cell::new(
@@ -751,17 +897,20 @@ impl Set {
                         if picked.contains(&i) { Muted } else { Plain },
                     ))
                 }
-                v.score = format!("Попыток {attempts}");
+                v.score = tr_format!("Попыток {attempts}", "Attempts {attempts}");
                 let mut s = glyphs(pile, picked);
                 s.push_str(&"_".repeat(pile.len() - picked.len()));
                 v.status = format!("{s}  {}", self.note);
-                v.buttons = labels(&["Назад", "Сброс"]);
+                v.buttons = labels(&[tr("Назад", "Undo"), tr("Сброс", "Reset")]);
             }
             Game::Mask { id, known, misses } => {
-                let (word, hint) = WORDS[*id];
-                v.prompt = format!("{hint}. Откройте слово до шестой ошибки.");
+                let (word, hint) = dictionary.words[*id];
+                v.prompt = tr_format!(
+                    "{hint}. Откройте слово до шестой ошибки.",
+                    "{hint}. Reveal the word before your sixth miss."
+                );
                 v.cols = 7;
-                for c in ABC.chars() {
+                for c in dictionary.abc.chars() {
                     let tone = if !known.contains(&c) {
                         Plain
                     } else if word.contains(c) {
@@ -771,7 +920,7 @@ impl Set {
                     };
                     v.cells.push(Cell::new(c, tone))
                 }
-                v.score = format!("Ошибок {misses}/6");
+                v.score = tr_format!("Ошибок {misses}/6", "Misses {misses}/6");
                 if !self.finished {
                     v.status = word
                         .chars()
@@ -787,7 +936,11 @@ impl Set {
                 selected,
                 moves,
             } => {
-                v.prompt = "Соберите пословицу слева направо. Нажмите два слова для обмена.".into();
+                v.prompt = tr(
+                    "Соберите пословицу слева направо. Нажмите два слова для обмена.",
+                    "Build the saying from left to right. Click two words to swap them.",
+                )
+                .into();
                 v.cols = 2;
                 let mut ok = 0;
                 for (i, &word) in tiles.iter().enumerate() {
@@ -805,17 +958,18 @@ impl Set {
                         },
                     ));
                 }
-                v.score = format!("Ходов {moves}");
+                v.score = tr_format!("Ходов {moves}", "Moves {moves}");
                 if !self.finished {
-                    v.status = format!("На месте {ok} из {}", tiles.len())
+                    v.status =
+                        tr_format!("На месте {ok} из {}", "In place: {ok} of {}", tiles.len())
                 }
             }
             Game::Spy { pairs, odd, misses } => {
                 v.prompt =
-                    "Нажмите отличающуюся букву. Пять полей, три ошибки на всю партию.".into();
+                    tr("Нажмите отличающуюся букву. Пять полей, три ошибки на всю партию.", "Click the odd letter. Find it on five boards with three misses allowed in total.").into();
                 v.cols = 6;
                 if let Some(&id) = pairs.last() {
-                    let (base, other) = TWINS[id];
+                    let (base, other) = dictionary.twins[id];
                     for i in 0..36 {
                         v.cells.push(Cell::new(
                             if i == *odd { other } else { base },
@@ -827,8 +981,8 @@ impl Set {
                         ))
                     }
                 }
-                v.score = format!("Найдено {}/5", 5 - pairs.len());
-                v.status = format!("Ошибок {misses}/3  {}", self.note)
+                v.score = tr_format!("Найдено {}/5", "Found {}/5", 5 - pairs.len());
+                v.status = tr_format!("Ошибок {misses}/3  {}", "Misses {misses}/3  {}", self.note)
             }
             Game::Signs {
                 word,
@@ -837,20 +991,29 @@ impl Set {
                 done,
                 points,
             } => {
-                v.prompt =
-                    "Десять раундов. Выбирайте направление кнопкой или стрелкой на клавиатуре."
-                        .into();
+                v.prompt = tr(
+                    "Десять раундов. Выбирайте направление кнопкой или стрелкой на клавиатуре.",
+                    "Ten rounds. Pick a direction with a button or an arrow key.",
+                )
+                .into();
                 v.cols = 2;
-                v.cells.push(Cell::new(DIRECTIONS[*word], Blue));
+                v.cells.push(Cell::new(
+                    if crate::i18n::english() {
+                        DIRECTIONS_EN[*word]
+                    } else {
+                        DIRECTIONS[*word]
+                    },
+                    Blue,
+                ));
                 v.cells.push(Cell::new(SIGNS[*sign], Blue));
-                v.score = format!("Верно {points}/{done}");
+                v.score = tr_format!("Верно {points}/{done}", "Correct {points}/{done}");
                 if !self.finished {
                     v.status = format!(
                         "{}   {}",
                         if *read {
-                            "Читайте СЛОВО"
+                            tr("Читайте СЛОВО", "Read the WORD")
                         } else {
-                            "Смотрите на СТРЕЛКУ"
+                            tr("Смотрите на СТРЕЛКУ", "Follow the ARROW")
                         },
                         self.note
                     )
@@ -863,8 +1026,11 @@ impl Set {
                 hi,
                 tried,
             } => {
-                v.prompt =
-                    "Угадайте число от 1 до 81 за семь ходов. Нажимайте числа на поле.".into();
+                v.prompt = tr(
+                    "Угадайте число от 1 до 81 за семь ходов. Нажимайте числа на поле.",
+                    "Guess a number from 1 to 81 in seven moves. Click numbers on the board.",
+                )
+                .into();
                 v.cols = 9;
                 for n in 1..=81 {
                     let tone = if self.finished && n == *goal {
@@ -878,9 +1044,13 @@ impl Set {
                     };
                     v.cells.push(Cell::new(n, tone))
                 }
-                v.score = format!("Ходов {}/7", tried.len());
+                v.score = tr_format!("Ходов {}/7", "Moves {}/7", tried.len());
                 if !self.finished {
-                    v.status = format!("{}   Остались числа от {lo} до {hi}", self.note)
+                    v.status = tr_format!(
+                        "{}   Остались числа от {lo} до {hi}",
+                        "{}   Remaining range: {lo} to {hi}",
+                        self.note
+                    )
                 }
             }
             Game::Sum {
@@ -889,10 +1059,12 @@ impl Set {
                 answer,
                 tries,
             } => {
-                v.prompt =
-                    "Сложите пять чисел со знаками. После показа наберите сумму и нажмите «Ответ»."
-                        .into();
-                v.score = format!("Попыток {tries}/3");
+                v.prompt = tr(
+                    "Сложите пять чисел со знаками. После показа наберите сумму и нажмите «Ответ».",
+                    "Add five signed numbers. After the last one, enter the sum and click Answer.",
+                )
+                .into();
+                v.score = tr_format!("Попыток {tries}/3", "Attempts {tries}/3");
                 if *ticks < STEP * terms.len() {
                     let n = *ticks / STEP;
                     v.ticking = true;
@@ -901,18 +1073,23 @@ impl Set {
                         format!("{:+}", terms[n]),
                         if terms[n] < 0 { Bad } else { Blue },
                     ));
-                    v.status = format!("Число {} из 5", n + 1)
+                    v.status = tr_format!("Число {} из 5", "Number {} of 5", n + 1)
                 } else {
                     v.cols = 5;
                     v.cells = (0..10).map(|i| Cell::new(i, Plain)).collect();
                     if !self.finished {
-                        v.status = format!(
+                        v.status = tr_format!(
                             "Сумма = {}  {}",
+                            "Sum = {}  {}",
                             if answer.is_empty() { "?" } else { answer },
                             self.note
                         )
                     }
-                    v.buttons = labels(&["Стереть", "Ответ", "Повтор"]);
+                    v.buttons = labels(&[
+                        tr("Стереть", "Erase"),
+                        tr("Ответ", "Answer"),
+                        tr("Повтор", "Replay"),
+                    ]);
                 }
             }
             Game::Echo {
@@ -922,7 +1099,7 @@ impl Set {
                 misses,
             } => {
                 v.prompt =
-                    "Запомните вспышки. После показа повторите их по порядку. Цель — шесть.".into();
+                    tr("Запомните вспышки. После показа повторите их по порядку. Цель — шесть.", "Memorize the flashes. Repeat them in order after the last flash. Reach six to win.").into();
                 v.cols = 3;
                 v.ticking = *ticks < READY + FLASH * path.len();
                 let elapsed = ticks.saturating_sub(READY);
@@ -947,18 +1124,23 @@ impl Set {
                         },
                     ))
                 }
-                v.score = format!("Ошибок {misses}/3");
+                v.score = tr_format!("Ошибок {misses}/3", "Misses {misses}/3");
                 if !self.finished {
                     v.status = if *ticks < READY {
-                        format!("Приготовьтесь! {}", self.note)
+                        tr_format!("Приготовьтесь! {}", "Get ready! {}", self.note)
                     } else if v.ticking {
-                        format!(
+                        tr_format!(
                             "Смотрите. Вспышка {} из {}",
+                            "Watch. Flash {} of {}",
                             elapsed / FLASH + 1,
                             path.len()
                         )
                     } else {
-                        format!("Ваш ход. Нажато {cursor} из {}", path.len())
+                        tr_format!(
+                            "Ваш ход. Нажато {cursor} из {}",
+                            "Your turn. Entered {cursor} of {}",
+                            path.len()
+                        )
                     }
                 }
             }
@@ -967,9 +1149,11 @@ impl Set {
                 selected,
                 moves,
             } => {
-                v.prompt =
-                    "Меняйте числа местами. Сумма в каждой строке, столбце и диагонали — 15."
-                        .into();
+                v.prompt = tr(
+                    "Меняйте числа местами. Сумма в каждой строке, столбце и диагонали — 15.",
+                    "Swap numbers to make every row, column and diagonal add up to 15.",
+                )
+                .into();
                 v.cols = 3;
                 for (i, n) in tiles.iter().enumerate() {
                     let ok = LINES
@@ -987,7 +1171,7 @@ impl Set {
                         },
                     ))
                 }
-                v.score = format!("Ходов {moves}");
+                v.score = tr_format!("Ходов {moves}", "Moves {moves}");
                 if !self.finished {
                     let sums = |lines: &[[usize; 3]]| {
                         lines
@@ -996,8 +1180,9 @@ impl Set {
                             .collect::<Vec<_>>()
                             .join(" ")
                     };
-                    v.status = format!(
+                    v.status = tr_format!(
                         "Строки {} / Столбцы {} / Диагонали {}",
+                        "Rows {} / Columns {} / Diagonals {}",
                         sums(&LINES[..3]),
                         sums(&LINES[3..6]),
                         sums(&LINES[6..])
@@ -1005,15 +1190,19 @@ impl Set {
                 }
             }
             Game::Stress { ids, points } => {
-                v.prompt = "Нажмите ударную гласную. В партии шесть слов.".into();
-                v.score = format!("Верно {points}/{}", 6 - ids.len());
+                v.prompt = tr(
+                    "Нажмите ударную гласную. В партии шесть слов.",
+                    "Click the stressed vowel. There are six words per game.",
+                )
+                .into();
+                v.score = tr_format!("Верно {points}/{}", "Correct {points}/{}", 6 - ids.len());
                 if let Some(&id) = ids.last() {
-                    let word = ACCENTS[id].to_lowercase();
+                    let word = dictionary.accents[id].to_lowercase();
                     v.cols = word.chars().count();
                     for c in word.chars() {
                         v.cells.push(Cell::new(
                             c,
-                            if "аеёиоуыэюя".contains(c) {
+                            if dictionary.vowels.contains(c) {
                                 Blue
                             } else {
                                 Muted
@@ -1021,7 +1210,7 @@ impl Set {
                         ))
                     }
                     if self.note.is_empty() {
-                        v.status = "Гласные выделены.".into()
+                        v.status = tr("Гласные выделены.", "Vowels are highlighted.").into()
                     }
                 }
             }
@@ -1031,8 +1220,9 @@ impl Set {
                 ops,
                 attempts,
             } => {
-                v.prompt = format!(
-                    "Получите {goal}. Вставляйте знаки по порядку. Считаем строго слева направо."
+                v.prompt = tr_format!(
+                    "Получите {goal}. Вставляйте знаки по порядку. Считаем строго слева направо.",
+                    "Reach {goal}. Insert signs in order. Calculate strictly from left to right."
                 );
                 v.cols = 7;
                 for (i, n) in nums.iter().enumerate() {
@@ -1042,9 +1232,14 @@ impl Set {
                     }
                     v.cells.push(Cell::new(n, Plain))
                 }
-                v.score = format!("Попыток {attempts}");
-                v.status = format!("Сейчас {} / Цель {goal}  {}", calc(nums, ops), self.note);
-                v.buttons = labels(&["+", "−", "×", "Назад", "Сброс"])
+                v.score = tr_format!("Попыток {attempts}", "Attempts {attempts}");
+                v.status = tr_format!(
+                    "Сейчас {} / Цель {goal}  {}",
+                    "Current {} / Target {goal}  {}",
+                    calc(nums, ops),
+                    self.note
+                );
+                v.buttons = labels(&["+", "−", "×", tr("Назад", "Undo"), tr("Сброс", "Reset")])
             }
             Game::Search {
                 board,
@@ -1052,17 +1247,25 @@ impl Set {
                 from,
                 tries,
             } => {
-                v.prompt="Нажмите первую и последнюю буквы слова по прямой. Можно по диагонали и задом наперёд.".into();
+                v.prompt=tr("Нажмите первую и последнюю буквы слова по прямой. Можно по диагонали и задом наперёд.", "Click the first and last letters in a straight line, including diagonals and backwards.").into();
                 v.cols = SIDE;
                 for (i, c) in board.iter().enumerate() {
                     v.cells
                         .push(Cell::new(c, if *from == Some(i) { Accent } else { Plain }))
                 }
-                v.score = format!("Найдено {}/3", 3 - ids.len());
+                v.score = tr_format!("Найдено {}/3", "Found {}/3", 3 - ids.len());
                 if let Some(&id) = ids.last() {
-                    v.status = format!("Ищите {}   {}", HIDDEN[id], self.note)
+                    v.status = tr_format!(
+                        "Ищите {}   {}",
+                        "Find {}   {}",
+                        dictionary.hidden[id],
+                        self.note
+                    )
                 } else {
-                    v.status = format!("Все три слова найдены за {tries} ходов.")
+                    v.status = tr_format!(
+                        "Все три слова найдены за {tries} ходов.",
+                        "You found all three words in {tries} moves."
+                    )
                 }
             }
         }
@@ -1096,7 +1299,7 @@ mod tests {
     /// другого поля. Крайний индекс не должен приводить к переполнению.
     #[test]
     fn catalog_and_bounds() {
-        for (index, (name, caption)) in LIST.iter().enumerate() {
+        for (index, (name, caption)) in LIST.iter().enumerate().chain(LIST_EN.iter().enumerate()) {
             assert!(
                 name.chars().count() <= 20 && caption.chars().count() <= 35,
                 "{name}"
@@ -1110,9 +1313,22 @@ mod tests {
             }
             check_frame(&s.view());
         }
-        for word in ACCENTS {
-            assert_eq!(word.chars().filter(|c| c.is_uppercase()).count(), 1);
-            assert!(word.chars().any(|c| "АЕЁИОУЫЭЮЯ".contains(c)))
+        for dictionary in [&RU, &EN] {
+            for word in dictionary.accents {
+                assert_eq!(word.chars().filter(|c| c.is_uppercase()).count(), 1);
+                assert!(
+                    word.chars()
+                        .any(|c| c.is_uppercase() && dictionary.vowels.contains(c))
+                )
+            }
+            for word in dictionary.hidden {
+                assert!((2..=SIDE).contains(&word.chars().count()));
+                assert!(word.chars().all(|c| dictionary.abc.contains(c)));
+            }
+            for (word, _) in dictionary.words {
+                assert!(word.chars().count() <= 9);
+                assert!(word.chars().all(|c| dictionary.abc.contains(c)));
+            }
         }
     }
 
@@ -1135,14 +1351,23 @@ mod tests {
                 Game::Letters {
                     id, pile, picked, ..
                 } => {
-                    let c = WORDS[*id].0.chars().nth(picked.len()).unwrap();
+                    let c = s.dictionary.words[*id].0.chars().nth(picked.len()).unwrap();
                     vec![Tap((0..pile.len())
                         .find(|i| pile[*i] == c && !picked.contains(i))
                         .unwrap())]
                 }
                 Game::Mask { id, known, .. } => {
-                    let target = WORDS[*id].0.chars().find(|c| !known.contains(c)).unwrap();
-                    vec![Tap(ABC.chars().position(|c| c == target).unwrap())]
+                    let target = s.dictionary.words[*id]
+                        .0
+                        .chars()
+                        .find(|c| !known.contains(c))
+                        .unwrap();
+                    vec![Tap(s
+                        .dictionary
+                        .abc
+                        .chars()
+                        .position(|c| c == target)
+                        .unwrap())]
                 }
                 Game::Saying { answer, tiles, .. } => {
                     let i = (0..tiles.len()).find(|&i| answer[i] != tiles[i]).unwrap();
@@ -1180,7 +1405,7 @@ mod tests {
                     vec![Tap(i), Tap(j)]
                 }
                 Game::Stress { ids, .. } => {
-                    let word = ACCENTS[*ids.last().unwrap()];
+                    let word = s.dictionary.accents[*ids.last().unwrap()];
                     vec![Tap(word.chars().position(char::is_uppercase).unwrap())]
                 }
                 Game::Operators { nums, goal, .. } => {
@@ -1191,7 +1416,7 @@ mod tests {
                     signs.into_iter().map(Press).collect()
                 }
                 Game::Search { ids, board, .. } => {
-                    let word = HIDDEN[*ids.last().unwrap()];
+                    let word = s.dictionary.hidden[*ids.last().unwrap()];
                     let (i, j) = (0..board.len())
                         .flat_map(|i| (0..board.len()).map(move |j| (i, j)))
                         .find(|&(i, j)| found(board, i, j, word))
@@ -1208,19 +1433,22 @@ mod tests {
 
     #[test]
     fn all_games_can_be_completed() {
-        for seed in 0..40 {
-            for i in 0..LIST.len() {
-                let mut s = Set::new(i, seed);
-                play(&mut s);
-                match &s.game {
-                    Game::Number { goal, tried, .. } => assert_eq!(tried.last(), Some(goal)),
-                    Game::Spy { pairs, .. } => assert!(pairs.is_empty()),
-                    Game::Signs { points, .. } => assert_eq!(*points, 10),
-                    Game::Echo { cursor, .. } => assert_eq!(*cursor, 6),
-                    Game::Stress { points, .. } => assert_eq!(*points, 6),
-                    Game::Mask { misses, .. } => assert_eq!(*misses, 0),
-                    Game::Sum { tries, .. } => assert_eq!(*tries, 1),
-                    _ => {}
+        // Оба словаря проверяем без изменения глобальной локали параллельных тестов.
+        for dictionary in [&RU, &EN] {
+            for seed in 0..40 {
+                for i in 0..LIST.len() {
+                    let mut s = Set::with_dictionary(i, seed, dictionary);
+                    play(&mut s);
+                    match &s.game {
+                        Game::Number { goal, tried, .. } => assert_eq!(tried.last(), Some(goal)),
+                        Game::Spy { pairs, .. } => assert!(pairs.is_empty()),
+                        Game::Signs { points, .. } => assert_eq!(*points, 10),
+                        Game::Echo { cursor, .. } => assert_eq!(*cursor, 6),
+                        Game::Stress { points, .. } => assert_eq!(*points, 6),
+                        Game::Mask { misses, .. } => assert_eq!(*misses, 0),
+                        Game::Sum { tries, .. } => assert_eq!(*tries, 1),
+                        _ => {}
+                    }
                 }
             }
         }

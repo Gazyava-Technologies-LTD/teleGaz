@@ -16,6 +16,9 @@
 
 #[path = "../fp32.rs"]
 mod fp32;
+#[path = "../i18n.rs"]
+#[allow(dead_code)]
+mod i18n;
 use std::{env, path::Path, process::ExitCode};
 
 const USAGE: &str = "convert.exe DIR_CHECKPOINT INPUT_INT4_TZF NEW_FILE_TZF\n\

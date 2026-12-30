@@ -7,7 +7,7 @@ pub(super) const GREEN: u32 = 0x93c29e;
 pub(super) const BLUE: u32 = 0x91c3ff;
 pub(super) const CORAL: u32 = 0xff9978;
 pub(super) const MUTE: u32 = 0xaab4c4;
-pub(super) fn row(h: f32) -> Div {
+pub(crate) fn row(h: f32) -> Div {
     div()
         .flex()
         .flex_row()
@@ -15,29 +15,29 @@ pub(super) fn row(h: f32) -> Div {
         .h(px(h))
         .flex_shrink_0()
 }
-pub(super) fn col() -> Div {
+pub(crate) fn col() -> Div {
     div().flex().flex_col().min_w_0().min_h_0()
 }
-pub(super) fn space() -> Div {
+pub(crate) fn space() -> Div {
     div().flex_1()
 }
-pub(super) fn plain(s: impl Into<SharedString>) -> Div {
+pub(crate) fn plain(s: impl Into<SharedString>) -> Div {
     div().whitespace_nowrap().child(s.into())
 }
-pub(super) fn mono(s: impl Into<SharedString>, n: f32) -> Div {
+pub(crate) fn mono(s: impl Into<SharedString>, n: f32) -> Div {
     plain(s)
         .font_family("Consolas")
         .text_size(px(n))
         .line_height(px(n + 4.))
 }
-pub(super) fn dim(s: impl Into<SharedString>) -> Div {
+pub(crate) fn dim(s: impl Into<SharedString>) -> Div {
     plain(s).text_color(rgb(MUTE)).text_size(px(12.))
 }
 pub(super) fn stamp(seconds: f32) -> String {
     let t = seconds.max(0.) as u32;
     format!("{:02}:{:02}", t / 60, t % 60)
 }
-pub(super) fn logo(t: Colors, n: f32) -> impl IntoElement {
+pub(crate) fn logo(t: Colors, n: f32) -> impl IntoElement {
     img(Arc::new(Image::from_bytes(
         ImageFormat::Svg,
         t.svg().into_bytes(),
@@ -49,7 +49,7 @@ pub(super) fn logo(t: Colors, n: f32) -> impl IntoElement {
 /// В Проводнике EXE всегда имеет базовый значок. У самого окна есть ещё два
 /// размера — для заголовка и переключателя задач. Они меняются вместе с темой.
 #[cfg(windows)]
-pub(super) fn set_window_icon(w: &Window, index: usize) {
+pub(crate) fn set_window_icon(w: &Window, index: usize) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*};
     let Ok(handle) = HasWindowHandle::window_handle(w) else {
@@ -90,9 +90,9 @@ pub(super) fn set_window_icon(w: &Window, index: usize) {
     }
 }
 #[cfg(not(windows))]
-pub(super) fn set_window_icon(_: &Window, _: usize) {}
+pub(crate) fn set_window_icon(_: &Window, _: usize) {}
 /// Обводка задаётся в SVG, а не символом шрифта. Линии одинаковы на всех языках.
-pub(super) fn icon(d: &str, c: u32, n: f32) -> impl IntoElement {
+pub(crate) fn icon(d: &str, c: u32, n: f32) -> impl IntoElement {
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16 16"><path d="{d}" fill="none" stroke="#{c:06x}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>"##
     );

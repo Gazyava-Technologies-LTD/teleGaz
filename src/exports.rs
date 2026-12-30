@@ -2,6 +2,7 @@
 //! согласованы с пользователем до вызова этих функций. Подменять путь
 //! после подтверждения нельзя, иначе можно затереть другой документ.
 
+use crate::i18n::{tr, tr_format};
 use std::{
     fs::File,
     io::{BufWriter, ErrorKind, Write},
@@ -18,7 +19,7 @@ fn write_atomic(
     encode: impl FnOnce(&mut File) -> Result<(), String>,
 ) -> Result<(), String> {
     if path.file_name().is_none() {
-        return Err("Выберите имя файла.".into());
+        return Err(tr("Выберите имя файла.", "Choose a filename.").into());
     }
     let dir = path
         .parent()
@@ -28,11 +29,19 @@ fn write_atomic(
         .prefix(".telegaz-")
         .suffix(".part")
         .tempfile_in(dir)
-        .map_err(|e| format!("Не удалось создать временный файл. {e}"))?;
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось создать временный файл. {e}",
+                "Could not create a temporary file. {e}"
+            )
+        })?;
     encode(temp.as_file_mut())?;
-    temp.as_file()
-        .sync_all()
-        .map_err(|e| format!("Не удалось завершить запись. {e}"))?;
+    temp.as_file().sync_all().map_err(|e| {
+        tr_format!(
+            "Не удалось завершить запись. {e}",
+            "Could not finish writing the file. {e}"
+        )
+    })?;
 
     // Даже если в момент показа диалога файла ещё не было, к моменту
     // сохранения он мог появиться. Без подтверждения не заменяем его.
@@ -43,10 +52,16 @@ fn write_atomic(
     };
     match saved {
         Ok(_) => Ok(()),
-        Err(e) if e.error.kind() == ErrorKind::AlreadyExists => {
-            Err("Файл уже существует. Выберите другое имя или подтвердите замену.".into())
-        }
-        Err(e) => Err(format!("Не удалось сохранить файл. {}", e.error)),
+        Err(e) if e.error.kind() == ErrorKind::AlreadyExists => Err(tr(
+            "Файл уже существует. Выберите другое имя или подтвердите замену.",
+            "A file with this name already exists. Choose another name or confirm replacement.",
+        )
+        .into()),
+        Err(e) => Err(tr_format!(
+            "Не удалось сохранить файл. {}",
+            "Could not save the file. {}",
+            e.error
+        )),
     }
 }
 
@@ -54,7 +69,7 @@ fn write_atomic(
 pub fn write_text(path: &Path, text: &str, replace: bool) -> Result<(), String> {
     write_atomic(path, replace, |file| {
         file.write_all(text.as_bytes())
-            .map_err(|e| format!("Ошибка записи текста. {e}"))
+            .map_err(|e| tr_format!("Ошибка записи текста. {e}", "Could not write the text. {e}"))
     })
 }
 
@@ -63,12 +78,20 @@ pub fn write_text(path: &Path, text: &str, replace: bool) -> Result<(), String> 
 /// второй большой копии в памяти.
 pub fn write_wav(path: &Path, pcm: &[f32], replace: bool) -> Result<(), String> {
     if pcm.is_empty() {
-        return Err("В записи нет звука для экспорта.".into());
+        return Err(tr(
+            "В записи нет звука для экспорта.",
+            "The recording contains no audio to export.",
+        )
+        .into());
     }
     // Для обычного PCM16 в поле размера RIFF входят 36 байт заголовков
     // и два байта на отсчёт. В заголовке классического WAV всего 32 бита.
     if pcm.len() > (u32::MAX as usize - 36) / 2 {
-        return Err("Запись слишком длинная для одного файла WAV.".into());
+        return Err(tr(
+            "Запись слишком длинная для одного файла WAV.",
+            "The recording is too long for a single WAV file.",
+        )
+        .into());
     }
     let spec = hound::WavSpec {
         channels: 1,
@@ -76,7 +99,12 @@ pub fn write_wav(path: &Path, pcm: &[f32], replace: bool) -> Result<(), String> 
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
-    let wav_err = |e: hound::Error| format!("Ошибка записи WAV. {e}");
+    let wav_err = |e: hound::Error| {
+        tr_format!(
+            "Ошибка записи WAV. {e}",
+            "Could not write the WAV file. {e}"
+        )
+    };
     write_atomic(path, replace, |file| {
         let mut writer = hound::WavWriter::new(BufWriter::new(file), spec).map_err(wav_err)?;
         for &x in pcm {

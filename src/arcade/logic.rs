@@ -2,8 +2,9 @@
 //! Поле меняется только при обработке действия, поэтому лишняя перерисовка
 //! не делает ход за соперника и не сокращает время показа открытых карт.
 use super::core::*;
+use crate::i18n::{tr, tr_format};
 
-pub const LIST: [(&str, &str); 12] = [
+const LIST: [(&str, &str); 12] = [
     ("Сапёр бухты", "Отметьте мины и откройте воду"),
     ("Три маяка", "Соберите линию раньше бота"),
     ("Грузовой отсек", "Расставьте номера от 1 до 8"),
@@ -17,6 +18,27 @@ pub const LIST: [(&str, &str); 12] = [
     ("Цепь сигналов", "Продолжите числовой ряд"),
     ("Последний камень", "Оставьте бота без камней"),
 ];
+const LIST_EN: [(&str, &str); 12] = [
+    ("Bay Minesweeper", "Flag mines and clear the water"),
+    ("Three Beacons", "Make a line before the bot"),
+    ("Cargo Bay", "Put tiles 1 to 8 in order"),
+    ("Night Shift", "Turn off windows in a cross"),
+    ("Four in Port", "Drop pieces into columns"),
+    ("Matching Pairs", "Remember eight pairs of letters"),
+    ("Council of Queens", "Place four queens"),
+    ("Underground", "Guide the spark to the exit"),
+    ("Knight Mail", "Visit every square as a knight"),
+    ("Beacon Code", "Use six lamps to form a number"),
+    ("Signal Chain", "Continue the number sequence"),
+    ("Last Stone", "Leave the bot with no stones"),
+];
+pub fn list() -> &'static [(&'static str, &'static str)] {
+    if crate::i18n::english() {
+        &LIST_EN
+    } else {
+        &LIST
+    }
+}
 
 /// Отдельный тип для двух игр, где победа определяется длиной прямой.
 /// У старшего поля действует сила тяжести, у младшего клетки независимы.
@@ -75,16 +97,22 @@ impl Lines {
             })
     }
 
-    fn turn(&mut self, p: usize, rng: &mut Rng) -> Option<&'static str> {
+    fn turn(&mut self, p: usize, rng: &mut Rng) -> Option<Note> {
         self.board[p] = 1;
         if self.line(p, 1) {
-            return Some("Победа! Вы собрали линию.");
+            return Some(Note::new(
+                "Победа! Вы собрали линию.",
+                "You win! You made a line.",
+            ));
         }
         let mut choices: Vec<_> = (0..if self.width == 3 { 9 } else { 7 })
             .filter_map(|i| self.target(i))
             .collect();
         if choices.is_empty() {
-            return Some("Ничья. Поле заполнено.");
+            return Some(Note::new(
+                "Ничья. Поле заполнено.",
+                "Draw. The board is full.",
+            ));
         }
         // Приоритет у немедленной победы, затем у блокирования угрозы.
         // Остальные варианты случайны, поэтому бот иногда оставляет вилку.
@@ -98,9 +126,15 @@ impl Lines {
         self.board[b] = 2;
         self.last = Some(b);
         if self.line(b, 2) {
-            Some("Бот собрал линию первым.")
+            Some(Note::new(
+                "Бот собрал линию первым.",
+                "The bot made a line first.",
+            ))
         } else if !self.board.contains(&0) {
-            Some("Ничья. Поле заполнено.")
+            Some(Note::new(
+                "Ничья. Поле заполнено.",
+                "Draw. The board is full.",
+            ))
         } else {
             None
         }
@@ -122,7 +156,7 @@ impl Bay {
             .filter(|&j| self.mines[j] && Self::near(i, j))
             .count()
     }
-    fn reveal(&mut self, i: usize, rng: &mut Rng) -> Option<&'static str> {
+    fn reveal(&mut self, i: usize, rng: &mut Rng) -> Option<Note> {
         // Ставим мины лишь после выбора первой клетки. Исключается весь
         // квадрат 3×3 вокруг неё, даже если игрок уже поставил флаги.
         if !self.mines.contains(&true) {
@@ -133,7 +167,10 @@ impl Bay {
             }
         }
         if self.mines[i] {
-            return Some("Подрыв. Мины отмечены звёздочками.");
+            return Some(Note::new(
+                "Подрыв. Мины отмечены звёздочками.",
+                "Boom! Asterisks mark the mines.",
+            ));
         }
         let mut stack = vec![i];
         while let Some(p) = stack.pop() {
@@ -145,8 +182,10 @@ impl Bay {
                 stack.extend((0..36).filter(|&j| Self::near(p, j) && !self.open[j]));
             }
         }
-        (self.open.iter().filter(|&&b| b).count() == 30)
-            .then_some("Победа! Вся безопасная вода открыта.")
+        (self.open.iter().filter(|&&b| b).count() == 30).then_some(Note::new(
+            "Победа! Вся безопасная вода открыта.",
+            "You win! All safe water cleared.",
+        ))
     }
 }
 
@@ -261,7 +300,7 @@ pub struct Set {
     game: Game,
     rng: Rng,
     moves: usize,
-    end: Option<&'static str>,
+    end: Option<Note>,
 }
 
 impl Set {
@@ -382,14 +421,20 @@ impl Set {
                 }
                 v.swap(p, j);
                 if *v == ORDER {
-                    self.end = Some("Победа! Все номера по порядку.");
+                    self.end = Some(Note::new(
+                        "Победа! Все номера по порядку.",
+                        "You win! All tiles are in order.",
+                    ));
                 }
             }
             Game::Lights(v) => {
                 let Cell(i @ 0..16) = a else { return };
                 toggle(v, i);
                 if !v.contains(&true) {
-                    self.end = Some("Победа! Все окна погасли.");
+                    self.end = Some(Note::new(
+                        "Победа! Все окна погасли.",
+                        "You win! All the lights are off.",
+                    ));
                 }
             }
             Game::Pairs {
@@ -424,7 +469,10 @@ impl Set {
                     found[j] = true;
                     *first = None;
                     if !found.contains(&false) {
-                        self.end = Some("Победа! Найдены все пары.");
+                        self.end = Some(Note::new(
+                            "Победа! Найдены все пары.",
+                            "You win! All pairs found.",
+                        ));
                     }
                 } else {
                     *second = Some(i);
@@ -438,7 +486,10 @@ impl Set {
                 }
                 v[i] = !v[i];
                 if v.iter().filter(|&&b| b).count() == 4 {
-                    self.end = Some("Победа! Все четыре ферзя в безопасности.");
+                    self.end = Some(Note::new(
+                        "Победа! Все четыре ферзя в безопасности.",
+                        "You win! All four queens are safe.",
+                    ));
                 }
             }
             Game::Maze { floor, pos } => {
@@ -455,7 +506,10 @@ impl Set {
                 }
                 *pos = j;
                 if j == 80 {
-                    self.end = Some("Победа! Выход найден.");
+                    self.end = Some(Note::new(
+                        "Победа! Выход найден.",
+                        "You win! You found the exit.",
+                    ));
                 }
             }
             Game::Knight(path) => {
@@ -467,7 +521,10 @@ impl Set {
                     _ => return,
                 }
                 if path.len() == 25 {
-                    self.end = Some("Победа! Почта доставлена во все 25 домов.");
+                    self.end = Some(Note::new(
+                        "Победа! Почта доставлена во все 25 домов.",
+                        "You win! Mail delivered to all 25 houses.",
+                    ));
                 }
             }
             Game::Binary { goal, value, round } => {
@@ -475,7 +532,10 @@ impl Set {
                 *value ^= 32 >> i;
                 if *value == *goal {
                     if *round == 5 {
-                        self.end = Some("Победа! Переданы все пять кодов.");
+                        self.end = Some(Note::new(
+                            "Победа! Переданы все пять кодов.",
+                            "You win! All five codes sent.",
+                        ));
                     } else {
                         *round += 1;
                         *value = 0;
@@ -486,9 +546,15 @@ impl Set {
             Game::Sequence(s) => {
                 let Button(i @ 0..4) = a else { return };
                 if s.answers[i] != s.terms[5] {
-                    self.end = Some("Ошибка. Верное число показано в конце ряда.");
+                    self.end = Some(Note::new(
+                        "Ошибка. Верное число показано в конце ряда.",
+                        "Wrong answer. The correct number appears at the end of the sequence.",
+                    ));
                 } else if s.round == 5 {
-                    self.end = Some("Победа! Все пять рядов продолжены верно.");
+                    self.end = Some(Note::new(
+                        "Победа! Все пять рядов продолжены верно.",
+                        "You win! All five sequences complete.",
+                    ));
                 } else {
                     *s = Sequence::new(&mut self.rng, s.round + 1);
                 }
@@ -500,7 +566,10 @@ impl Set {
                 }
                 *left -= i + 1;
                 if *left == 0 {
-                    self.end = Some("Победа! Вы забрали последний камень.");
+                    self.end = Some(Note::new(
+                        "Победа! Вы забрали последний камень.",
+                        "You win! You took the last stone.",
+                    ));
                 } else {
                     // Бот возвращает остаток к кратному четырём, когда может.
                     *taken = if *left % 4 == 0 {
@@ -510,7 +579,10 @@ impl Set {
                     };
                     *left -= *taken;
                     if *left == 0 {
-                        self.end = Some("Последний камень забрал бот.");
+                        self.end = Some(Note::new(
+                            "Последний камень забрал бот.",
+                            "The bot took the last stone.",
+                        ));
                     }
                 }
             }
@@ -521,7 +593,7 @@ impl Set {
     pub fn view(&self) -> View {
         use Tone::*;
         let mut v = View {
-            score: format!("Ходов: {}", self.moves),
+            score: tr_format!("Ходов: {}", "Moves: {}", self.moves),
             finished: self.end.is_some(),
             ..View::default()
         };
@@ -529,19 +601,20 @@ impl Set {
         let (cols, prompt) = match &self.game {
             Game::Bay(b) => {
                 let count = b.flags.iter().filter(|&&b| b).count();
-                status = format!(
+                status = tr_format!(
                     "Режим «{}» / Флагов {count} / Мин 6",
+                    "Mode: {} / Flags {count} / Mines 6",
                     if b.marking {
-                        "Флаг"
+                        tr("Флаг", "Flag")
                     } else {
-                        "Открыть"
+                        tr("Открыть", "Reveal")
                     }
                 );
                 v.buttons = vec![
                     if b.marking {
-                        "Открывать"
+                        tr("Открывать", "Reveal tiles")
                     } else {
-                        "Ставить флаги"
+                        tr("Ставить флаги", "Place flags")
                     }
                     .into(),
                 ];
@@ -549,7 +622,7 @@ impl Set {
                     v.cells.push(if v.finished && b.mines[i] {
                         Cell::new("×", if b.flags[i] { Good } else { Bad })
                     } else if b.flags[i] {
-                        Cell::new("Ф", Accent)
+                        Cell::new(tr("Ф", "Q"), Accent)
                     } else if !b.open[i] {
                         Cell::new("?", Plain)
                     } else if b.count(i) > 0 {
@@ -560,24 +633,37 @@ impl Set {
                 }
                 (
                     6,
-                    "Откройте воду. Число показывает мины в соседних клетках, включая диагонали.",
+                    tr(
+                        "Откройте воду. Число показывает мины в соседних клетках, включая диагонали.",
+                        "Reveal safe water. Numbers count mines in adjacent squares, including diagonals.",
+                    ),
                 )
             }
             Game::Lines(g) => {
                 for (i, &n) in g.board.iter().enumerate() {
                     v.cells.push(match n {
-                        1 => Cell::new("Х", Accent),
-                        2 => Cell::new("О", if g.last == Some(i) { Bad } else { Blue }),
+                        1 => Cell::new(tr("Х", "X"), Accent),
+                        2 => Cell::new(tr("О", "O"), if g.last == Some(i) { Bad } else { Blue }),
                         _ => Cell::new("", Plain),
                     });
                 }
-                status = "Ваш ход / Вы играете за Х, бот за О".into();
+                status = tr(
+                    "Ваш ход / Вы играете за Х, бот за О",
+                    "Your turn / You play X, the bot plays O",
+                )
+                .into();
                 (
                     g.width,
                     if g.width == 3 {
-                        "Соберите три знака в ряд по вертикали, горизонтали или диагонали."
+                        tr(
+                            "Соберите три знака в ряд по вертикали, горизонтали или диагонали.",
+                            "Make a line of three horizontally, vertically or diagonally.",
+                        )
                     } else {
-                        "Выберите столбец. Фишка упадёт вниз. Соберите четыре в ряд, можно по диагонали."
+                        tr(
+                            "Выберите столбец. Фишка упадёт вниз. Соберите четыре в ряд, можно по диагонали.",
+                            "Choose a column to drop a piece. Make a line of four in any direction, including diagonals.",
+                        )
                     },
                 )
             }
@@ -589,10 +675,17 @@ impl Set {
                         Cell::new(n, if ORDER[i] == n { Good } else { Plain })
                     });
                 }
-                status = "Щёлкните рядом с пропуском или перемещайте его стрелками.".into();
+                status = tr(
+                    "Щёлкните рядом с пропуском или перемещайте его стрелками.",
+                    "Click next to the gap or move it with the arrow keys.",
+                )
+                .into();
                 (
                     3,
-                    "Выстройте числа от 1 до 8 по строкам. В правом нижнем углу оставьте пропуск.",
+                    tr(
+                        "Выстройте числа от 1 до 8 по строкам. В правом нижнем углу оставьте пропуск.",
+                        "Arrange numbers 1 to 8 in rows. Leave the bottom right corner empty.",
+                    ),
                 )
             }
             Game::Lights(a) => {
@@ -603,10 +696,17 @@ impl Set {
                         Cell::new("", Muted)
                     });
                 }
-                status = format!("Горит окон: {}", a.iter().filter(|&&b| b).count());
+                status = tr_format!(
+                    "Горит окон: {}",
+                    "Lit windows: {}",
+                    a.iter().filter(|&&b| b).count()
+                );
                 (
                     4,
-                    "Погасите все окна. Щелчок меняет окно и его соседей сверху, снизу, слева и справа.",
+                    tr(
+                        "Погасите все окна. Щелчок меняет окно и его соседей сверху, снизу, слева и справа.",
+                        "Turn off every light. Each click toggles one window and its four direct neighbors.",
+                    ),
                 )
             }
             Game::Pairs {
@@ -616,7 +716,11 @@ impl Set {
                 second,
                 ticks,
             } => {
-                let letters = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З'];
+                let letters = if crate::i18n::english() {
+                    ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+                } else {
+                    ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З']
+                };
                 for i in 0..16 {
                     v.cells.push(if found[i] {
                         Cell::new(letters[cards[i]], Good)
@@ -628,38 +732,52 @@ impl Set {
                 }
                 v.ticking = *ticks > 0;
                 status = if v.ticking {
-                    v.buttons.push("Закрыть пару".into());
-                    "Буквы разные. Запомните их позиции."
+                    v.buttons.push(tr("Закрыть пару", "Hide pair").into());
+                    tr(
+                        "Буквы разные. Запомните их позиции.",
+                        "No match. Remember their positions.",
+                    )
                 } else if first.is_some() {
-                    "Выберите вторую карточку."
+                    tr("Выберите вторую карточку.", "Select the second card.")
                 } else {
-                    "Откройте карточку."
+                    tr("Откройте карточку.", "Turn over a card.")
                 }
                 .into();
-                v.score = format!(
+                v.score = tr_format!(
                     "Пар: {}/8 / Попыток: {}",
+                    "Pairs: {}/8 / Attempts: {}",
                     found.iter().filter(|&&b| b).count() / 2,
                     self.moves
                 );
                 (
                     4,
-                    "Открывайте по две карточки. Найдите все пары одинаковых букв.",
+                    tr(
+                        "Открывайте по две карточки. Найдите все пары одинаковых букв.",
+                        "Flip two cards at a time. Find all matching pairs of letters.",
+                    ),
                 )
             }
             Game::Queens(q) => {
                 for i in 0..16 {
                     v.cells.push(if q[i] {
-                        Cell::new("Ф", Accent)
+                        Cell::new(tr("Ф", "F"), Accent)
                     } else if (0..16).any(|j| q[j] && attacks(i, j)) {
                         Cell::new("×", Muted)
                     } else {
                         Cell::new("", Good)
                     });
                 }
-                status = "Крестики под боем. Чтобы снять ферзя, нажмите на него.".into();
+                status = tr(
+                    "Крестики под боем. Чтобы снять ферзя, нажмите на него.",
+                    "Crosses mark attacked squares. Click a queen to remove it.",
+                )
+                .into();
                 (
                     4,
-                    "Поставьте четырёх ферзей. Они не должны делить строку, столбец или диагональ.",
+                    tr(
+                        "Поставьте четырёх ферзей. Они не должны делить строку, столбец или диагональ.",
+                        "Place four queens so none share a row, column or diagonal.",
+                    ),
                 )
             }
             Game::Maze { floor, pos } => {
@@ -667,7 +785,7 @@ impl Set {
                     v.cells.push(if i == *pos {
                         Cell::new("●", Accent)
                     } else if i == 80 {
-                        Cell::new("В", Good)
+                        Cell::new(tr("В", "E"), Good)
                     } else if open {
                         Cell::new("", Blue)
                     } else {
@@ -675,17 +793,24 @@ impl Set {
                     });
                 }
                 v.buttons = ["←", "↑", "↓", "→"].map(String::from).to_vec();
-                status = "Искра в пути / Стены отмечены квадратами".into();
+                status = tr(
+                    "Искра в пути / Стены отмечены квадратами",
+                    "Spark in transit / Squares mark walls",
+                )
+                .into();
                 (
                     9,
-                    "Дойдите до выхода В. Используйте стрелки или нажимайте соседнюю клетку прохода.",
+                    tr(
+                        "Дойдите до выхода В. Используйте стрелки или нажимайте соседнюю клетку прохода.",
+                        "Reach exit E. Use the arrow keys or click an adjacent open square.",
+                    ),
                 )
             }
             Game::Knight(path) => {
                 let next = jumps(path);
                 for i in 0..25 {
                     v.cells.push(if path.last() == Some(&i) {
-                        Cell::new("К", Accent)
+                        Cell::new(tr("К", "N"), Accent)
                     } else if next.contains(&i) {
                         Cell::new("+", Good)
                     } else if let Some(n) = path.iter().position(|&p| p == i) {
@@ -695,18 +820,27 @@ impl Set {
                     });
                 }
                 if path.len() > 1 {
-                    v.buttons.push("Шаг назад".into());
+                    v.buttons.push(tr("Шаг назад", "Undo").into());
                 }
                 status = if next.is_empty() {
-                    "Тупик. Вернитесь на шаг назад."
+                    tr(
+                        "Тупик. Вернитесь на шаг назад.",
+                        "Dead end. Go back one step.",
+                    )
                 } else {
-                    "Доступные дома отмечены плюсом."
+                    tr(
+                        "Доступные дома отмечены плюсом.",
+                        "Plus signs mark reachable houses.",
+                    )
                 }
                 .into();
-                v.score = format!("Домов: {}/25", path.len());
+                v.score = tr_format!("Домов: {}/25", "Houses: {}/25", path.len());
                 (
                     5,
-                    "Посетите каждый дом один раз. Ход коня идёт на две клетки прямо и одну в сторону.",
+                    tr(
+                        "Посетите каждый дом один раз. Ход коня идёт на две клетки прямо и одну в сторону.",
+                        "Visit each house once. Move two squares in one direction and one at a right angle.",
+                    ),
                 )
             }
             Game::Binary { goal, value, round } => {
@@ -717,29 +851,42 @@ impl Set {
                         if value & weight != 0 { Good } else { Muted },
                     ));
                 }
-                status = format!("Сумма {value} / Требуется {goal}");
-                v.score = format!("Код {round}/5");
+                status = tr_format!(
+                    "Сумма {value} / Требуется {goal}",
+                    "Sum {value} / Target {goal}"
+                );
+                v.score = tr_format!("Код {round}/5", "Code {round}/5");
                 (
                     6,
-                    "Наберите заданную сумму. Нажмите на лампу, чтобы добавить или убрать её значение.",
+                    tr(
+                        "Наберите заданную сумму. Нажмите на лампу, чтобы добавить или убрать её значение.",
+                        "Reach the target sum. Click a lamp to add or remove its value.",
+                    ),
                 )
             }
             Game::Sequence(s) => {
-                for i in 0..6 {
+                for (i, &term) in s.terms.iter().enumerate() {
                     v.cells.push(if i < 5 {
-                        Cell::new(s.terms[i], Plain)
+                        Cell::new(term, Plain)
                     } else if v.finished {
-                        Cell::new(s.terms[i], Blue)
+                        Cell::new(term, Blue)
                     } else {
                         Cell::new("?", Accent)
                     });
                 }
                 v.buttons = s.answers.iter().map(ToString::to_string).collect();
-                status = "Выберите ответ под рядом.".into();
-                v.score = format!("Ряд {}/5", s.round);
+                status = tr(
+                    "Выберите ответ под рядом.",
+                    "Choose an answer below the sequence.",
+                )
+                .into();
+                v.score = tr_format!("Ряд {}/5", "Sequence {}/5", s.round);
                 (
                     6,
-                    "Продолжите ряд. Правило меняется в каждом раунде. Одна ошибка завершает игру.",
+                    tr(
+                        "Продолжите ряд. Правило меняется в каждом раунде. Одна ошибка завершает игру.",
+                        "Continue the sequence. Each round uses a new rule. One mistake ends the game.",
+                    ),
                 )
             }
             Game::Stones { left, taken } => {
@@ -750,24 +897,35 @@ impl Set {
                         Cell::new("", Muted)
                     });
                 }
-                v.buttons = (1..=(*left).min(3)).map(|k| format!("Взять {k}")).collect();
+                v.buttons = (1..=(*left).min(3))
+                    .map(|k| tr_format!("Взять {k}", "Take {k}"))
+                    .collect();
                 status = if *taken == 0 {
-                    format!("Вы ходите первым. Камней: {left}")
+                    tr_format!(
+                        "Вы ходите первым. Камней: {left}",
+                        "You go first. Stones: {left}"
+                    )
                 } else {
-                    format!("Бот взял {taken} / Осталось {left}")
+                    tr_format!(
+                        "Бот взял {taken} / Осталось {left}",
+                        "Bot took {taken} / Remaining {left}"
+                    )
                 };
                 (
                     5,
-                    "Берите по очереди с ботом от одного до трёх камней. Побеждает взявший последний.",
+                    tr(
+                        "Берите по очереди с ботом от одного до трёх камней. Побеждает взявший последний.",
+                        "Take turns with the bot. Take 1 to 3 stones per turn. Whoever takes the last one wins.",
+                    ),
                 )
             }
         };
         v.cols = cols;
         v.prompt = prompt.into();
-        v.status = if let Some(result) = self.end {
+        v.status = if let Some(result) = &self.end {
             v.ticking = false;
             v.buttons.clear();
-            result.into()
+            result.to_string()
         } else {
             status
         };
@@ -836,14 +994,24 @@ mod tests {
         assert_eq!(g.target(0), Some(35));
         g.board[35..38].fill(1);
         assert_eq!(g.target(0), Some(28));
-        assert!(g.turn(38, &mut Rng(0)).unwrap().starts_with("Победа"));
+        assert!(
+            g.turn(38, &mut Rng(0))
+                .unwrap()
+                .to_string()
+                .starts_with("Победа")
+        );
         let mut g = Lines::new(false);
         g.board[0] = 1;
         g.board[4] = 2;
         assert!(g.turn(1, &mut Rng(1)).is_none());
         assert_eq!(g.last, Some(2));
         g.board[3] = 2;
-        assert!(g.turn(7, &mut Rng(2)).unwrap().starts_with("Бот"));
+        assert!(
+            g.turn(7, &mut Rng(2))
+                .unwrap()
+                .to_string()
+                .starts_with("Бот")
+        );
     }
 
     #[test]

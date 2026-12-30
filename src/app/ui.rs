@@ -2,40 +2,120 @@
 //! панель прокручиваются независимо. Нижняя строка остаётся на экране.
 use super::{widgets::*, *};
 use Cmd::{
-    ApplyTheme, Beam, Cancel, Close, Copy, Demo, Folder, Lang, Max, Mic, Min, Model, Open, Palette,
-    Panel, Play, Report, Run, Save, Seek, Srt, Themes, Threads,
+    ApplyTheme, Cancel, Close, Copy, Demo, Folder, Lang, Max, Mic, Min, Model, Open, Palette,
+    Panel, Play, Report, Run, Save, Seek, Srt, Themes,
 };
-const MENU: &[(Cmd, &str, &str)] = &[
-    (Cmd::Page(Page::Models), "Каталог моделей", ""),
-    (Themes, "Выбрать тему", "Ctrl T"),
-    (Cmd::Page(Page::Arcade), "Аркада / 42 игры", "Ctrl G"),
-    (Open, "Открыть файлы", "Ctrl O"),
-    (Cmd::NextTab(false), "Следующая вкладка", "Ctrl Tab"),
-    (Cmd::NextTab(true), "Предыдущая вкладка", "Ctrl Shift Tab"),
-    (Cmd::BatchFolder, "Все тексты в папку", "Ctrl Shift E"),
-    (Cmd::BatchZip, "Все тексты в ZIP", "Ctrl Alt E"),
-    (Cmd::CancelExport, "Отменить отложенный экспорт", ""),
-    (Cmd::PauseQueue, "Пауза или продолжение очереди", ""),
-    (Mic, "Начать или завершить запись", "Ctrl R"),
-    (Demo, "Распознать тестовую фразу", ""),
-    (Run, "Повторить с текущими настройками", "Ctrl Enter"),
-    (Copy, "Скопировать текст", ""),
-    (Save, "Сохранить текст", "Ctrl S"),
-    (Srt, "Экспортировать субтитры SRT", ""),
-    (Cmd::Wav, "Сохранить звук в WAV", "Ctrl Shift S"),
-    (Cmd::Unload, "Выгрузить модели из памяти", ""),
-    (
-        Cmd::Page(Page::History),
-        "Журнал файлов и очередь",
-        "Ctrl H",
-    ),
-    (Cmd::Page(Page::Bench), "Показать бенчмарк", ""),
-    (Panel, "Показать или скрыть панель", "Ctrl B"),
-    (Folder, "Показать исходный код", ""),
-];
+/// Строим список в момент открытия палитры, чтобы поиск учитывал текущий
+/// язык. Массив остаётся на стеке, порядок сочетаний клавиш не меняется.
+fn menu_rows() -> impl Iterator<Item = (Cmd, &'static str, &'static str)> {
+    [
+        (
+            Cmd::Page(Page::Models),
+            tr("Каталог моделей", "Model catalog"),
+            "",
+        ),
+        (Cmd::Settings, tr("Настройки", "Settings"), "Ctrl ,"),
+        (Cmd::About, tr("О программе", "About teleGaz"), "F1"),
+        (
+            Cmd::Updates,
+            tr("Проверить обновления", "Check for updates"),
+            "",
+        ),
+        (Cmd::Soda, tr("Газировка 3D", "Soda 3D"), "Ctrl Shift G"),
+        (Themes, tr("Выбрать тему", "Choose theme"), "Ctrl T"),
+        (
+            Cmd::Page(Page::Arcade),
+            tr("Аркада / 42 игры", "Arcade / 42 games"),
+            "Ctrl G",
+        ),
+        (Open, tr("Открыть файлы", "Open files"), "Ctrl O"),
+        (
+            Cmd::NextTab(false),
+            tr("Следующая вкладка", "Next tab"),
+            "Ctrl Tab",
+        ),
+        (
+            Cmd::NextTab(true),
+            tr("Предыдущая вкладка", "Previous tab"),
+            "Ctrl Shift Tab",
+        ),
+        (
+            Cmd::BatchFolder,
+            tr("Все тексты в папку", "Export all transcripts to a folder"),
+            "Ctrl Shift E",
+        ),
+        (
+            Cmd::BatchZip,
+            tr("Все тексты в ZIP", "Export all transcripts to ZIP"),
+            "Ctrl Alt E",
+        ),
+        (
+            Cmd::CancelExport,
+            tr("Отменить отложенный экспорт", "Cancel scheduled export"),
+            "",
+        ),
+        (
+            Cmd::PauseQueue,
+            tr("Пауза или продолжение очереди", "Pause or resume queue"),
+            "",
+        ),
+        (
+            Mic,
+            tr("Начать или завершить запись", "Start or stop recording"),
+            "Ctrl R",
+        ),
+        (
+            Demo,
+            tr("Распознать тестовую фразу", "Transcribe sample"),
+            "",
+        ),
+        (
+            Run,
+            tr(
+                "Повторить с текущими настройками",
+                "Run again with current settings",
+            ),
+            "Ctrl Enter",
+        ),
+        (Copy, tr("Скопировать текст", "Copy text"), ""),
+        (Save, tr("Сохранить текст", "Save text"), "Ctrl S"),
+        (
+            Srt,
+            tr("Экспортировать субтитры SRT", "Export SRT subtitles"),
+            "",
+        ),
+        (
+            Cmd::Wav,
+            tr("Сохранить звук в WAV", "Save audio as WAV"),
+            "Ctrl Shift S",
+        ),
+        (
+            Cmd::Unload,
+            tr("Выгрузить модели из памяти", "Unload models from memory"),
+            "",
+        ),
+        (
+            Cmd::Page(Page::History),
+            tr("Журнал файлов и очередь", "File history and queue"),
+            "Ctrl H",
+        ),
+        (
+            Cmd::Page(Page::Bench),
+            tr("Показать бенчмарк", "Show benchmark"),
+            "",
+        ),
+        (
+            Panel,
+            tr("Показать или скрыть панель", "Toggle sidebar"),
+            "Ctrl B",
+        ),
+        (Folder, tr("Показать исходный код", "View source code"), ""),
+    ]
+    .into_iter()
+}
 
 impl Studio {
-    fn chrome(&self, cx: &mut Context<Self>) -> Div {
+    fn chrome(&self, queue_visible: bool, cx: &mut Context<Self>) -> Div {
         let t = self.colors();
         row(32.)
             .bg(rgb(t.chrome))
@@ -53,32 +133,75 @@ impl Studio {
                     .child(logo(t, 19.))
                     .child(mono("teleGaz", 14.).font_weight(FontWeight::SEMIBOLD))
                     .when(self.recorder.is_some(), |d| {
-                        d.child(mono("Запись", 12.).text_color(rgb(CORAL)))
+                        d.child(mono(tr("Запись", "Recording"), 12.).text_color(rgb(CORAL)))
                     }),
             )
             .child(
-                self.button("title", Palette, "Все команды / Ctrl+K", cx)
-                    .px(px(7.))
-                    .child(icon("M2 4L6 8L2 12M8 12H14", MUTE, 14.))
-                    .child(mono("Ctrl K", 11.).text_color(rgb(MUTE))),
+                self.button(
+                    "title",
+                    Palette,
+                    tr("Все команды / Ctrl+K", "All commands / Ctrl+K"),
+                    cx,
+                )
+                .px(px(7.))
+                .child(icon("M2 4L6 8L2 12M8 12H14", MUTE, 14.))
+                .child(mono("Ctrl K", 11.).text_color(rgb(MUTE))),
+            )
+            .child(
+                self.button(
+                    "soda",
+                    Cmd::Soda,
+                    tr("Газировка 3D / Ctrl+Shift+G", "Soda 3D / Ctrl+Shift+G"),
+                    cx,
+                )
+                .w(px(32.))
+                .child(icon(crate::soda::CUP, t.accent, 16.)),
             )
             .child(self.tool(
-                Cmd::Page(Page::History),
-                HISTORY,
-                "Все файлы и очередь / Ctrl+H",
+                Cmd::Settings,
+                "M1 4H5M8 4H15M1 12H9M12 12H15M5 2H8V6H5ZM9 10H12V14H9Z",
+                tr("Настройки / Ctrl+,", "Settings / Ctrl+,"),
                 cx,
             ))
+            // С открытыми файлами эта команда уже есть рядом со счётчиком
+            // очереди. В каталоге и Аркаде оставляем переход в заголовке.
+            .when(!queue_visible, |d| {
+                d.child(self.tool(
+                    Cmd::Page(Page::History),
+                    HISTORY,
+                    tr(
+                        "Все файлы и очередь / Ctrl+H",
+                        "All files and queue / Ctrl+H",
+                    ),
+                    cx,
+                ))
+            })
             .child(
-                self.button("themes", Themes, "Выбрать тему / Ctrl+T", cx)
-                    .w(px(30.))
-                    .child(icon(THEME, t.accent, 15.)),
+                self.button(
+                    "themes",
+                    Themes,
+                    tr("Выбрать тему / Ctrl+T", "Choose theme / Ctrl+T"),
+                    cx,
+                )
+                .w(px(30.))
+                .child(icon(THEME, t.accent, 15.)),
             )
             .when(self.page != Page::Arcade, |d| {
-                d.child(self.tool(Panel, PANEL, "Боковая панель / Ctrl+B", cx))
+                d.child(self.tool(
+                    Panel,
+                    PANEL,
+                    tr("Боковая панель / Ctrl+B", "Sidebar / Ctrl+B"),
+                    cx,
+                ))
             })
-            .child(self.tool(Min, "M3 9H13", "Свернуть", cx))
-            .child(self.tool(Max, "M3 3H13V13H3Z", "Развернуть или восстановить", cx))
-            .child(self.tool(Close, "M3 3L13 13M13 3L3 13", "Закрыть", cx))
+            .child(self.tool(Min, "M3 9H13", tr("Свернуть", "Minimize"), cx))
+            .child(self.tool(
+                Max,
+                "M3 3H13V13H3Z",
+                tr("Развернуть или восстановить", "Maximize or restore"),
+                cx,
+            ))
+            .child(self.tool(Close, "M3 3L13 13M13 3L3 13", tr("Закрыть", "Close"), cx))
     }
     fn tabs(&self, wide: bool, cx: &mut Context<Self>) -> Div {
         let t = self.colors();
@@ -89,16 +212,20 @@ impl Studio {
             .px(px(5.))
             .children(
                 [
-                    (Page::Text, "Текст", LINES),
-                    (Page::Timeline, "По времени", WAVE),
-                    (Page::Compare, "Сравнить", VS),
+                    (Page::Text, tr("Текст", "Text"), LINES),
+                    (Page::Timeline, tr("По времени", "Timeline"), WAVE),
+                    (Page::Compare, tr("Сравнить", "Compare"), VS),
                     (
                         Page::Models,
-                        "Модели",
+                        tr("Модели", "Models"),
                         "M1 4L8 1L15 4L8 7ZM1 8L8 11L15 8M1 12L8 15L15 12",
                     ),
-                    (Page::Arcade, "Аркада", playroom::PAD),
-                    (Page::Bench, "Тесты", "M2 2H14V14H2ZM2 6H14M2 10H14M6 6V14"),
+                    (Page::Arcade, tr("Аркада", "Arcade"), playroom::PAD),
+                    (
+                        Page::Bench,
+                        tr("Тесты", "Tests"),
+                        "M2 2H14V14H2ZM2 6H14M2 10H14M6 6V14",
+                    ),
                 ]
                 .into_iter()
                 .filter(|(p, _, _)| *p != Page::Bench || !self.stats["fleurs"].is_null())
@@ -119,8 +246,16 @@ impl Studio {
                 }),
             )
             .child(space())
-            .child(self.tool(Copy, COPY, "Копировать весь текст", cx))
-            .child(self.tool(Save, SAVE, "Сохранить текст / Ctrl+S", cx))
+            .child(self.tool(Copy, COPY, tr("Копировать весь текст", "Copy all text"), cx))
+            // В редакторе Ctrl+S уже подписан на кнопке TXT самой вкладки.
+            .when(self.page != Page::Text, |d| {
+                d.child(self.tool(
+                    Save,
+                    SAVE,
+                    tr("Сохранить текст / Ctrl+S", "Save text / Ctrl+S"),
+                    cx,
+                ))
+            })
     }
     fn sidebar(&self, cx: &mut Context<Self>) -> Div {
         let t = self.colors();
@@ -145,7 +280,7 @@ impl Studio {
         };
         let mode = self.mode;
         let codes = languages(mode);
-        let mut language_picker = section().child(heading("Язык записи"));
+        let mut language_picker = section().child(heading(tr("Язык записи", "Audio language")));
         for chunk in codes.chunks(4) {
             let labels = chunk.iter().map(|c| c.to_uppercase()).collect::<Vec<_>>();
             let items = chunk
@@ -157,7 +292,7 @@ impl Studio {
         }
         let mut data = section().gap(px(3.)).child(
             row(28.)
-                .child(heading("Текущая вкладка"))
+                .child(heading(tr("Текущая вкладка", "Current tab")))
                 .child(space())
                 .child(icon(GRAPH, t.accent, 14.)),
         );
@@ -165,62 +300,65 @@ impl Studio {
             let sec = r.text.seconds;
             data = data
                 .child(metric(
-                    "Модель",
-                    format!("{} / {}", r.label, e.language.to_uppercase()),
+                    tr("Модель", "Model"),
+                    format!("{} / {}", r.display_label(), e.language.to_uppercase()),
                     t.accent,
                 ))
-                .child(metric("Слов", r.text.words.to_string(), TEXT))
+                .child(metric(tr("Слов", "Words"), r.text.words.to_string(), TEXT))
                 .when_some(r.load, |d, load| {
                     d.child(metric(
-                        "Загрузка",
+                        tr("Загрузка", "Load time"),
                         if load == 0. {
-                            "Из памяти".into()
+                            tr("Из памяти", "Cached").into()
                         } else {
-                            format!("{:.0} мс", load * 1000.)
+                            tr_format!("{:.0} мс", "{:.0} ms", load * 1000.)
                         },
                         TEXT,
                     ))
                 })
                 .child(metric(
                     if r.load.is_some() {
-                        "Распознавание"
+                        tr("Распознавание", "Transcription")
                     } else {
-                        "Вместе с запуском"
+                        tr("Вместе с запуском", "Including startup")
                     },
-                    format!("{sec:.2} с"),
+                    tr_format!("{sec:.2} с", "{sec:.2} s"),
                     TEXT,
                 ))
                 .child(metric(
-                    "Скорость",
+                    tr("Скорость", "Speed"),
                     format!("{:.1}×", e.clip.duration() as f64 / sec.max(0.001)),
                     GREEN,
                 ));
         } else {
             data = data
-                .child(dim("Здесь появятся время"))
-                .child(dim("обработки и скорость."));
+                .child(dim(tr("Здесь появятся время", "Processing time and")))
+                .child(dim(tr("обработки и скорость.", "speed will appear here.")));
         }
         let inner = col()
             .flex_shrink_0()
             .child(
                 section()
                     .child(
-                        row(20.).child(heading("Модель")).child(space()).child(
-                            mono(
-                                if native(mode) {
-                                    "TinyASR"
-                                } else if matches!(
-                                    mode,
-                                    Mode::Extra("whisper-tiny" | "whisper-base")
-                                ) {
-                                    "Whisper"
-                                } else {
-                                    "GigaAM"
-                                },
-                                12.,
-                            )
-                            .text_color(rgb(t.accent)),
-                        ),
+                        row(20.)
+                            .child(heading(tr("Модель", "Model")))
+                            .child(space())
+                            .child(
+                                mono(
+                                    if native(mode) {
+                                        "TinyASR"
+                                    } else if matches!(
+                                        mode,
+                                        Mode::Extra("whisper-tiny" | "whisper-base")
+                                    ) {
+                                        "Whisper"
+                                    } else {
+                                        "GigaAM"
+                                    },
+                                    12.,
+                                )
+                                .text_color(rgb(t.accent)),
+                            ),
                     )
                     .child(self.options(
                         &[
@@ -234,7 +372,7 @@ impl Studio {
                         self.button(
                             "models",
                             Cmd::Page(Page::Models),
-                            "Открыть каталог моделей",
+                            tr("Открыть каталог моделей", "Open model catalog"),
                             cx,
                         )
                         .w_full()
@@ -242,9 +380,13 @@ impl Studio {
                         .px(px(3.))
                         .child(
                             dim(match mode {
-                                Mode::Quick => "Быстрая / 38,3 МБ",
-                                Mode::Full => "Полные веса / 253,1 МБ",
-                                Mode::Both => "Две модели на одном файле",
+                                Mode::Quick => tr("Быстрая / 38,3 МБ", "Fast / 38.3 MB"),
+                                Mode::Full => {
+                                    tr("Полные веса / 253,1 МБ", "Full weights / 253.1 MB")
+                                }
+                                Mode::Both => {
+                                    tr("Две модели на одном файле", "Two models on the same file")
+                                }
                                 Mode::Extra(id) => {
                                     if native(mode) {
                                         id
@@ -261,67 +403,52 @@ impl Studio {
             )
             .child(language_picker)
             .when(native(mode), |d| {
+                // Общие регуляторы живут в окне настроек. Здесь видны
+                // параметры следующего запуска и есть прямой переход к ним.
                 d.child(
                     section()
+                        .child(heading(tr("Параметры TinyASR", "TinyASR settings")))
                         .child(
-                            row(20.)
-                                .child(heading("Потоки CPU"))
-                                .child(space())
-                                .child(dim("потоков")),
-                        )
-                        .child(self.options(
-                            &[
-                                ("1", Threads(1), self.threads == 1),
-                                ("2", Threads(2), self.threads == 2),
-                                ("4", Threads(4), self.threads == 4),
-                                ("6", Threads(6), self.threads == 6),
-                            ],
-                            cx,
-                        ))
-                        .child(
-                            row(20.)
-                                .mt(px(4.))
-                                .child(heading("Ширина поиска"))
-                                .child(space())
-                                .child(mono("beam", 12.).text_color(rgb(MUTE))),
-                        )
-                        .child(self.options(
-                            &[
-                                ("1", Beam(1), self.beam == 1),
-                                ("4", Beam(4), self.beam == 4),
-                                ("8", Beam(8), self.beam == 8),
-                            ],
-                            cx,
-                        )),
+                            self.button(
+                                "asr-settings",
+                                Cmd::Settings,
+                                tr(
+                                    "Потоки CPU и ширина поиска / Ctrl+,",
+                                    "CPU threads and beam width / Ctrl+,",
+                                ),
+                                cx,
+                            )
+                            .w_full()
+                            .justify_between()
+                            .px(px(6.))
+                            .bg(rgb(t.tint(12)))
+                            .child(mono(
+                                tr_format!(
+                                    "CPU ×{}  ·  Поиск {}",
+                                    "CPU ×{}  ·  Beam {}",
+                                    self.threads,
+                                    self.beam
+                                ),
+                                13.,
+                            ))
+                            .child(plain("›").text_color(rgb(t.accent))),
+                        ),
                 )
             })
             .when(!native(mode), |d| {
-                d.child(section().child(heading("Внешняя модель")).child(dim(
-                    if matches!(mode, Mode::Extra("whisper-tiny" | "whisper-base")) {
-                        "Candle / CPU"
-                    } else {
-                        "GigaAM / PyTorch CPU"
-                    },
-                )))
+                d.child(
+                    section()
+                        .child(heading(tr("Внешняя модель", "External model")))
+                        .child(dim(
+                            if matches!(mode, Mode::Extra("whisper-tiny" | "whisper-base")) {
+                                "Candle / CPU"
+                            } else {
+                                "GigaAM / PyTorch CPU"
+                            },
+                        )),
+                )
             })
-            .child(data)
-            .child(
-                section()
-                    .child(row(21.).child(dim("Сеанс")).child(space()).child(
-                        mono(format!("Файлов {}", self.files.len()), 12.).text_color(rgb(t.accent)),
-                    ))
-                    .child(
-                        self.button(
-                            "session",
-                            Cmd::Page(Page::History),
-                            "Все открытые записи / Ctrl+H",
-                            cx,
-                        )
-                        .justify_start()
-                        .child(icon(HISTORY, MUTE, 15.))
-                        .child("Файлы и очередь"),
-                    ),
-            );
+            .child(data);
         col()
             .w(px(227.))
             .flex_shrink_0()
@@ -341,10 +468,12 @@ impl Studio {
         let t = self.colors();
         let recording = self.recorder.is_some();
         let header = if recording {
-            "Запись с микрофона"
+            tr("Запись с микрофона", "Microphone recording")
         } else {
             self.active()
-                .map_or("Аудиодорожка", |e| e.clip.name.as_str())
+                .map_or(tr("Аудиодорожка", "Audio track"), |e| {
+                    e.clip.display_name()
+                })
         };
         let duration = if recording {
             self.started.elapsed().as_secs_f32()
@@ -393,7 +522,10 @@ impl Studio {
                             self.button(
                                 "export-wave",
                                 Cmd::Wav,
-                                "Сохранить звуковую дорожку / Ctrl+Shift+S",
+                                tr(
+                                    "Сохранить звуковую дорожку / Ctrl+Shift+S",
+                                    "Save audio track / Ctrl+Shift+S",
+                                ),
                                 cx,
                             )
                             .text_color(rgb(t.accent))
@@ -423,21 +555,26 @@ impl Studio {
                     .gap(px(12.))
                     .when(!recording, |d| {
                         d.child(
-                            self.button("audio", Play, "Воспроизвести или приостановить", cx)
-                                .size(px(34.))
-                                .rounded_full()
-                                .border_1()
-                                .border_color(rgb(t.line))
-                                .bg(rgb(t.panel))
-                                .child(icon(
-                                    if self.player.is_some() {
-                                        "M5 3V13M11 3V13"
-                                    } else {
-                                        PLAY
-                                    },
-                                    TEXT,
-                                    16.,
-                                )),
+                            self.button(
+                                "audio",
+                                Play,
+                                tr("Воспроизвести или приостановить", "Play or pause"),
+                                cx,
+                            )
+                            .size(px(34.))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(rgb(t.line))
+                            .bg(rgb(t.panel))
+                            .child(icon(
+                                if self.player.is_some() {
+                                    "M5 3V13M11 3V13"
+                                } else {
+                                    PLAY
+                                },
+                                TEXT,
+                                16.,
+                            )),
                         )
                     })
                     .child(bars),
@@ -453,14 +590,17 @@ impl Studio {
                 .gap(px(14.))
                 .child(logo(t, 48.))
                 .child(
-                    plain("Выберите модель для распознавания")
-                        .text_size(px(20.))
-                        .font_weight(FontWeight::SEMIBOLD),
+                    plain(tr(
+                        "Выберите модель для распознавания",
+                        "Select a speech recognition model",
+                    ))
+                    .text_size(px(20.))
+                    .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(self.action(
                     "catalog-link",
                     Cmd::Page(Page::Models),
-                    "Открыть каталог",
+                    tr("Открыть каталог", "Open catalog"),
                     OPEN,
                     "",
                     cx,
@@ -494,13 +634,16 @@ impl Studio {
             .gap(px(10.))
             .child(line)
             .child(
-                plain("Перетащите аудиофайлы")
+                plain(tr("Перетащите аудиофайлы", "Drop audio files here"))
                     .text_size(px(22.))
                     .font_weight(FontWeight::SEMIBOLD),
             )
             .child(
-                dim("Каждый файл откроется в своей вкладке. Сохраните все TXT в папку или ZIP.")
-                    .text_size(px(13.)),
+                dim(tr(
+                    "Каждый файл откроется в своей вкладке. Сохраните все TXT в папку или ZIP.",
+                    "Each file opens in a separate tab. Save all TXT files to a folder or ZIP.",
+                ))
+                .text_size(px(13.)),
             )
             .child(
                 dim("OGG   OPUS   WAV   MP3   FLAC   M4A   MP4")
@@ -511,16 +654,31 @@ impl Studio {
                 row(40.)
                     .mt(px(8.))
                     .gap(px(10.))
-                    .child(self.action("drop", Open, "Открыть файлы", OPEN, "Ctrl O", cx))
+                    .child(self.action(
+                        "drop",
+                        Open,
+                        tr("Открыть файлы", "Open files"),
+                        OPEN,
+                        "Ctrl O",
+                        cx,
+                    ))
                     .when(self.has_demo(), |d| {
                         d.child(
-                            self.button("sample", Demo, "Распознать русскую фразу из FLEURS", cx)
-                                .h(px(33.))
-                                .px(px(12.))
-                                .border_1()
-                                .border_color(rgb(t.line))
-                                .child(icon(PLAY, t.accent, 13.))
-                                .child("Пример"),
+                            self.button(
+                                "sample",
+                                Demo,
+                                tr(
+                                    "Распознать русскую фразу из FLEURS",
+                                    "Transcribe a Russian sample from FLEURS",
+                                ),
+                                cx,
+                            )
+                            .h(px(33.))
+                            .px(px(12.))
+                            .border_1()
+                            .border_color(rgb(t.line))
+                            .child(icon(PLAY, t.accent, 13.))
+                            .child(tr("Пример", "Sample")),
                         )
                     }),
             )
@@ -535,7 +693,10 @@ impl Studio {
                 .child(
                     mono(stamp(self.started.elapsed().as_secs_f32()), 36.).text_color(rgb(CORAL)),
                 )
-                .child("Говорите и нажмите «Стоп» для расшифровки");
+                .child(tr(
+                    "Говорите и нажмите «Стоп» для расшифровки",
+                    "Speak, then press Stop to transcribe",
+                ));
         }
         if self.active().is_none() {
             return self.empty(cx);
@@ -549,17 +710,22 @@ impl Studio {
                 row(37.)
                     .px(px(16.))
                     .gap(px(9.))
-                    .child(dim("Расшифровка"))
+                    .child(dim(tr("Расшифровка", "Transcript")))
                     .when_some(self.rec(), |d, r| {
-                        d.child(mono(r.label, 12.).text_color(rgb(self.colors().accent)))
+                        d.child(mono(r.display_label(), 12.).text_color(rgb(self.colors().accent)))
                     })
                     .child(space())
-                    .child(mono(format!("{count} зн."), 12.).text_color(rgb(MUTE)))
+                    .child(
+                        mono(tr_format!("{count} зн.", "{count} chars"), 12.).text_color(rgb(MUTE)),
+                    )
                     .child(
                         self.button(
                             "save-tab",
                             Save,
-                            "Сохранить текст этой вкладки / Ctrl+S",
+                            tr(
+                                "Сохранить текст этой вкладки / Ctrl+S",
+                                "Save this tab’s text / Ctrl+S",
+                            ),
                             cx,
                         )
                         .px(px(6.))
@@ -588,39 +754,55 @@ impl Studio {
         let list = col().children(r.text.segments.iter().enumerate().map(|(i, s)| {
             let current =
                 self.position >= s.start && self.position < s.end && self.player.is_some();
-            self.button("seek", Seek(i), "Воспроизвести с этой фразы", cx)
-                .h_auto()
-                .w_full()
-                .justify_start()
-                .gap(px(16.))
-                .whitespace_normal()
-                .px(px(16.))
-                .py(px(10.))
-                .border_b_1()
-                .border_color(rgb(t.line))
-                .when(current, |d| d.bg(rgb(t.select)))
-                .child(mono(stamp(s.start), 13.).text_color(rgb(t.accent)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(15.))
-                        .line_height(px(22.))
-                        .child(s.text.trim().to_string()),
-                )
+            self.button(
+                "seek",
+                Seek(i),
+                tr("Воспроизвести с этой фразы", "Play from this phrase"),
+                cx,
+            )
+            .h_auto()
+            .w_full()
+            .justify_start()
+            .gap(px(16.))
+            .whitespace_normal()
+            .px(px(16.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(rgb(t.line))
+            .when(current, |d| d.bg(rgb(t.select)))
+            .child(mono(stamp(s.start), 13.).text_color(rgb(t.accent)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .child(s.text.trim().to_string()),
+            )
         }));
         col()
             .flex_1()
             .child(
                 row(36.)
                     .px(px(14.))
-                    .child(dim("Исходные фразы / нажмите для прослушивания"))
+                    .child(dim(tr(
+                        "Исходные фразы / нажмите для прослушивания",
+                        "Original phrases / click to play",
+                    )))
                     .child(space())
                     .child(
-                        self.button("time", Srt, "Сохранить субтитры без ручных правок", cx)
-                            .px(px(6.))
-                            .text_color(rgb(BLUE))
-                            .child("Сохранить SRT"),
+                        self.button(
+                            "time",
+                            Srt,
+                            tr(
+                                "Сохранить субтитры без ручных правок",
+                                "Save subtitles without manual edits",
+                            ),
+                            cx,
+                        )
+                        .px(px(6.))
+                        .text_color(rgb(BLUE))
+                        .child(tr("Сохранить SRT", "Save SRT")),
                     ),
             )
             .child(
@@ -641,14 +823,17 @@ impl Studio {
                 .justify_center()
                 .gap(px(11.))
                 .child(mono("INT4  ×  FP32", 25.).text_color(rgb(t.accent)))
-                .child("Запустите обе модели на одной записи.")
+                .child(tr(
+                    "Запустите обе модели на одной записи.",
+                    "Run both models on the same recording.",
+                ))
                 .child(self.action(
                     "pair",
                     Cmd::CompareNow,
                     if self.active().is_some() {
-                        "Сравнить на этой записи"
+                        tr("Сравнить на этой записи", "Compare on this recording")
                     } else {
-                        "Выбрать файл для сравнения"
+                        tr("Выбрать файл для сравнения", "Choose a file to compare")
                     },
                     VS,
                     "",
@@ -667,9 +852,12 @@ impl Studio {
                         row(43.)
                             .px(px(14.))
                             .gap(px(8.))
-                            .child(mono(r.label, 16.).text_color(rgb(color)))
+                            .child(mono(r.display_label(), 16.).text_color(rgb(color)))
                             .child(space())
-                            .child(mono(format!("{:.0} мс", r.text.seconds * 1000.), 13.)),
+                            .child(mono(
+                                tr_format!("{:.0} мс", "{:.0} ms", r.text.seconds * 1000.),
+                                13.,
+                            )),
                     )
                     .child(
                         div()
@@ -689,7 +877,7 @@ impl Studio {
                             .line_height(px(22.))
                             .child(
                                 StyledText::new(if r.text.text.is_empty() {
-                                    "Речь не найдена".to_owned()
+                                    tr("Речь не найдена", "No speech detected").to_owned()
                                 } else {
                                     r.text.text.clone()
                                 })
@@ -710,22 +898,25 @@ impl Studio {
                     .child(
                         row(46.)
                             .px(px(12.))
-                            .child(dim(format!("{} слов", r.text.words)))
+                            .child(dim(tr_format!("{} слов", "{} words", r.text.words)))
                             .child(space())
                             .child(
                                 self.button(
                                     "pick",
                                     Cmd::Result(i),
-                                    "Выбрать для редактора и экспорта TXT",
+                                    tr(
+                                        "Выбрать для редактора и экспорта TXT",
+                                        "Use in the editor and TXT exports",
+                                    ),
                                     cx,
                                 )
                                 .px(px(7.))
                                 .text_color(rgb(color))
                                 .when(i == self.result, |d| d.bg(rgb(t.tint(18))))
                                 .child(if i == self.result {
-                                    "Выбран для TXT"
+                                    tr("Выбран для TXT", "Selected for TXT")
                                 } else {
-                                    "В редактор →"
+                                    tr("В редактор →", "Use in editor →")
                                 }),
                             ),
                     ),
@@ -741,9 +932,10 @@ impl Studio {
     fn bench(&self, cx: &mut Context<Self>) -> Div {
         let t = self.colors();
         if self.stats["fleurs"].is_null() {
-            return col()
-                .p(px(20.))
-                .child("Нет отчёта. Проверьте папку results рядом с программой.");
+            return col().p(px(20.)).child(tr(
+                "Нет отчёта. Проверьте папку results рядом с программой.",
+                "No report found. Check the results folder next to the app.",
+            ));
         }
         let num = |v: &Value| v.as_f64().unwrap_or_default();
         let data = &self.stats["fleurs"];
@@ -753,37 +945,50 @@ impl Studio {
             .child(
                 row(32.)
                     .child(
-                        plain("Сравнение моделей")
+                        plain(tr("Сравнение моделей", "Model comparison"))
                             .text_size(px(20.))
                             .font_weight(FontWeight::SEMIBOLD),
                     )
                     .child(space())
                     .child(
-                        self.button("bench", Report, "Открыть локальный отчёт", cx)
-                            .text_color(rgb(BLUE))
-                            .px(px(6.))
-                            .child("Полный отчёт ↗"),
+                        self.button(
+                            "bench",
+                            Report,
+                            tr("Открыть локальный отчёт", "Open local report"),
+                            cx,
+                        )
+                        .text_color(rgb(BLUE))
+                        .px(px(6.))
+                        .child(tr("Полный отчёт ↗", "Full report ↗")),
                     ),
             )
-            .child(dim(format!(
+            .child(dim(tr_format!(
                 "FLEURS / русский  /  {} фраз  /  {} слов  /  CPU × 4",
-                data["n"], data["words"]
+                "FLEURS / Russian  /  {} phrases  /  {} words  /  CPU × 4",
+                data["n"],
+                data["words"]
             )))
             .child(
                 row(35.)
                     .mt(px(6.))
                     .border_b_1()
                     .border_color(rgb(t.line))
-                    .child(dim("Ошибки в словах / меньше лучше"))
+                    .child(dim(tr(
+                        "Ошибки в словах / меньше лучше",
+                        "Word error rate / lower is better",
+                    )))
                     .child(space())
                     .child(mono("INT4", 14.).text_color(rgb(BLUE)).w(px(90.)))
                     .child(mono("FP32", 14.).text_color(rgb(CORAL)).w(px(65.))),
             );
         for (key, name) in [
-            ("fleurs", "Исходная речь"),
-            ("opus", "Opus / 16 кбит/с"),
-            ("noise", "Шум / +10 дБ"),
-            ("synth", "Синтез речи / 12 фраз"),
+            ("fleurs", tr("Исходная речь", "Original speech")),
+            ("opus", tr("Opus / 16 кбит/с", "Opus / 16 kbps")),
+            ("noise", tr("Шум / +10 дБ", "Noise / +10 dB")),
+            (
+                "synth",
+                tr("Синтез речи / 12 фраз", "Synthetic / 12 phrases"),
+            ),
         ] {
             let d = &self.stats[key];
             let av = num(&d["int4"]["wer"]);
@@ -800,17 +1005,25 @@ impl Studio {
         }
         for (label, a, b) in [
             (
-                "Скорость на исходном звуке",
+                tr("Скорость на исходном звуке", "Speed on original audio"),
                 format!("{:.1}×", num(&data["int4"]["speed"])),
                 format!("{:.1}×", num(&data["fp32"]["speed"])),
             ),
             (
-                "Пик памяти процесса",
-                format!("{:.0} МиБ", num(&self.stats["INT4"]["peak_mib"])),
-                format!("{:.0} МиБ", num(&self.stats["FP32"]["peak_mib"])),
+                tr("Пик памяти процесса", "Peak process memory"),
+                tr_format!(
+                    "{:.0} МиБ",
+                    "{:.0} MiB",
+                    num(&self.stats["INT4"]["peak_mib"])
+                ),
+                tr_format!(
+                    "{:.0} МиБ",
+                    "{:.0} MiB",
+                    num(&self.stats["FP32"]["peak_mib"])
+                ),
             ),
             (
-                "Без ошибок в словах",
+                tr("Без ошибок в словах", "No word errors"),
                 format!("{}", data["int4"]["exact"]),
                 format!("{}", data["fp32"]["exact"]),
             ),
@@ -823,8 +1036,25 @@ impl Studio {
                     .child(mono(b, 13.).w(px(65.))),
             );
         }
-        list=list.child(div().mt(px(6.)).text_color(rgb(MUTE)).text_size(px(12.5)).child(format!("Разница WER на исходном звуке  {:+.2} п. п. / 95% интервал  {:+.2} … {:+.2} п. п.",num(&data["delta"]),num(&data["low"]),num(&data["high"]))))
-        .child(div().text_color(rgb(MUTE)).text_size(px(12.)).child("Время загрузки исключено. Обе модели получили одинаковые записи."));
+        let difference = tr_format!(
+            "Разница WER на исходном звуке  {:+.2} п. п. / 95% интервал  {:+.2} … {:+.2} п. п.",
+            "WER difference on original audio  {:+.2} pp / 95% interval  {:+.2} … {:+.2} pp",
+            num(&data["delta"]),
+            num(&data["low"]),
+            num(&data["high"])
+        );
+        list = list
+            .child(
+                div()
+                    .mt(px(6.))
+                    .text_color(rgb(MUTE))
+                    .text_size(px(12.5))
+                    .child(difference),
+            )
+            .child(div().text_color(rgb(MUTE)).text_size(px(12.)).child(tr(
+                "Время загрузки исключено. Обе модели получили одинаковые записи.",
+                "Load time excluded. Both models used the same recordings.",
+            )));
         col()
             .flex_1()
             .child(div().id("bench").flex_1().overflow_y_scroll().child(list))
@@ -874,41 +1104,67 @@ impl Studio {
                             .w(relative(n as f32 / 100.)),
                     ),
                 )
-                .child(self.action("cancel", Cancel, "Прервать", STOP, "Esc", cx));
+                .child(self.action("cancel", Cancel, tr("Прервать", "Cancel"), STOP, "Esc", cx));
         } else {
             d = d
                 .child(
-                    self.button("open", Open, "Открыть файлы / Ctrl+O", cx)
-                        .px(px(5.))
-                        .child(icon(OPEN, MUTE, 16.))
-                        .child("Файлы"),
+                    self.button(
+                        "open",
+                        Open,
+                        tr("Открыть файлы / Ctrl+O", "Open files / Ctrl+O"),
+                        cx,
+                    )
+                    .px(px(5.))
+                    .child(icon(OPEN, MUTE, 16.))
+                    .child(tr("Файлы", "Files")),
                 )
                 .child(
-                    self.button("srt", Srt, "Экспортировать исходные субтитры", cx)
-                        .px(px(5.))
-                        .child("SRT"),
+                    self.button(
+                        "srt",
+                        Srt,
+                        tr(
+                            "Экспортировать исходные субтитры",
+                            "Export original subtitles",
+                        ),
+                        cx,
+                    )
+                    .px(px(5.))
+                    .child("SRT"),
                 )
                 .child(space())
                 .when(self.active().is_some() && !mic, |d| {
                     d.child(
-                        self.button("run", Run, "Заново распознать эту запись", cx)
-                            .px(px(7.))
-                            .text_color(rgb(t.accent))
-                            .child(icon("M2 3V7H6M2 7A6 6 0 1 1 3 12", t.accent, 14.))
-                            .child(format!(
-                                "Запуск / {}",
-                                if let Mode::Extra(id) = self.mode {
-                                    id
-                                } else {
-                                    self.mode.label()
-                                }
-                            )),
+                        self.button(
+                            "run",
+                            Run,
+                            tr(
+                                "Заново распознать эту запись",
+                                "Transcribe this recording again",
+                            ),
+                            cx,
+                        )
+                        .px(px(7.))
+                        .text_color(rgb(t.accent))
+                        .child(icon("M2 3V7H6M2 7A6 6 0 1 1 3 12", t.accent, 14.))
+                        .child(tr_format!(
+                            "Запуск / {}",
+                            "Run / {}",
+                            if let Mode::Extra(id) = self.mode {
+                                id
+                            } else {
+                                self.mode.label()
+                            }
+                        )),
                     )
                 })
                 .child(self.action(
                     "mic",
                     Mic,
-                    if mic { "Стоп" } else { "Записать" },
+                    if mic {
+                        tr("Стоп", "Stop")
+                    } else {
+                        tr("Записать", "Record")
+                    },
                     if mic { STOP } else { MIC },
                     "Ctrl R",
                     cx,
@@ -918,6 +1174,11 @@ impl Studio {
     }
     fn key(&mut self, ev: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
+        if key == "f1" && !ev.is_held {
+            cx.stop_propagation();
+            self.handle(Cmd::About, w, cx);
+            return;
+        }
         if self.page == Page::Arcade && !self.menu && !ev.keystroke.modifiers.control {
             if let Some(command) = self.game_key(key) {
                 cx.stop_propagation();
@@ -952,6 +1213,8 @@ impl Studio {
                 "s" if ev.keystroke.modifiers.shift => Cmd::Wav,
                 "s" => Save,
                 "k" => Palette,
+                "g" if ev.keystroke.modifiers.shift => Cmd::Soda,
+                "," | "comma" => Cmd::Settings,
                 "g" => Cmd::Page(Page::Arcade),
                 "t" => Themes,
                 "r" => Mic,
@@ -1005,7 +1268,7 @@ impl Studio {
         let filter = self.query.trim().to_lowercase();
         let mut rows = Vec::new();
         if !self.themes_only {
-            rows.extend(MENU.iter().copied().filter(|(cmd, name, _)| {
+            rows.extend(menu_rows().filter(|(cmd, name, _)| {
                 if *cmd == Demo && !self.has_demo() {
                     return false;
                 }
@@ -1018,12 +1281,13 @@ impl Studio {
             }));
         }
         for (i, t) in THEMES.iter().enumerate() {
+            // Поисковый псевдоним работает с обеими раскладками независимо от языка окна.
             if format!("тема theme {}", t.name.to_lowercase()).contains(&filter) {
                 rows.push((
                     ApplyTheme(i),
                     t.name,
                     if i == self.theme {
-                        "Выбрана"
+                        tr("Выбрана", "Selected")
                     } else {
                         ""
                     },
@@ -1035,9 +1299,9 @@ impl Studio {
     fn palette(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.colors();
         let placeholder = if self.themes_only {
-            "Выберите тему"
+            tr("Выберите тему", "Choose theme")
         } else {
-            "Найти команду или тему"
+            tr("Найти команду или тему", "Find a command or theme")
         };
         let mut list = col()
             .w(px(438.))
@@ -1103,7 +1367,7 @@ impl Studio {
                                 if let ApplyTheme(index) = command {
                                     let v = THEMES[index];
                                     item.child(logo(v, 21.))
-                                        .child(dim("Тема"))
+                                        .child(dim(tr("Тема", "Theme")))
                                         .child(title)
                                         .child(space())
                                         .child(mono(key, 12.).text_color(rgb(MUTE)))
@@ -1124,7 +1388,7 @@ impl Studio {
                             }),
                     )
                     .when(commands.is_empty(), |d| {
-                        d.child(dim("Совпадений нет").p(px(10.)))
+                        d.child(dim(tr("Совпадений нет", "No matches")).p(px(10.)))
                     }),
             )
             .child(
@@ -1133,9 +1397,12 @@ impl Studio {
                     .px(px(13.))
                     .border_t_1()
                     .border_color(rgb(t.line))
-                    .child(dim("↑ ↓   Навигация"))
+                    .child(dim(tr("↑ ↓   Навигация", "↑ ↓   Navigate")))
                     .child(space())
-                    .child(dim("Enter   Выбрать     Esc   Закрыть")),
+                    .child(dim(tr(
+                        "Enter   Выбрать     Esc   Закрыть",
+                        "Enter   Select     Esc   Close",
+                    ))),
             );
         div()
             .absolute()
@@ -1195,7 +1462,11 @@ impl Render for Studio {
             .child(
                 plain(
                     if self.page == Page::Arcade && !self.busy() && self.preview.is_none() {
-                        "teleGaz 1.2.0   /   Аркада".to_owned()
+                        format!(
+                            "teleGaz {}   /   {}",
+                            env!("CARGO_PKG_VERSION"),
+                            tr("Аркада", "Arcade")
+                        )
                     } else {
                         self.status.clone()
                     },
@@ -1236,7 +1507,7 @@ impl Render for Studio {
                     s.open_files(paths.paths().to_vec(), cx);
                 }
             }))
-            .child(self.chrome(cx))
+            .child(self.chrome(show_files, cx))
             .child(self.tabs(width > 780., cx))
             .when(show_files, |d| {
                 d.when(workspace, |c| c.child(self.file_strip(width, cx)))

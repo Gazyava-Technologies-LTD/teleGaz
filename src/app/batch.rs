@@ -19,6 +19,16 @@ pub(super) struct AudioTab {
 }
 
 impl AudioTab {
+    /// У диктовки нет пути на диске. Меняем только её служебный заголовок
+    /// при смене языка, даже если у настоящего файла такое же имя.
+    pub(super) fn display_name(&self) -> &str {
+        if self.path.is_none() {
+            tr("Запись с микрофона", "Microphone recording")
+        } else {
+            &self.name
+        }
+    }
+
     fn file(id: usize, path: PathBuf) -> Self {
         let name = path
             .file_name()
@@ -81,7 +91,8 @@ impl Studio {
     pub(super) fn allowed(&self, command: Cmd) -> bool {
         use Cmd::*;
         match command {
-            Close | ConfirmClose | Min | Max | Panel | Palette | Themes | ApplyTheme(_) => true,
+            Settings | About | Updates | Soda | Close | ConfirmClose | Min | Max | Panel
+            | Palette | Themes | ApplyTheme(_) => true,
             Cancel => self.progress.is_some(),
             CancelExport => self.pending_export.is_some() && !self.exporting,
             Mic => self.progress.is_none(),
@@ -115,8 +126,8 @@ impl Studio {
         self.files
             .iter()
             .find(|f| f.id == id)
-            .map(|f| f.name.clone())
-            .unwrap_or_else(|| "Остановка…".into())
+            .map(|f| f.display_name().to_owned())
+            .unwrap_or_else(|| tr("Остановка…", "Stopping…").into())
     }
 
     pub(super) fn tab_dirty(&self, id: usize, cx: &App) -> bool {
@@ -188,7 +199,11 @@ impl Studio {
             return;
         }
         if self.recorder.is_some() {
-            self.status = "Сначала остановите запись микрофона".into();
+            self.status = tr(
+                "Сначала остановите запись микрофона",
+                "Stop the microphone recording first",
+            )
+            .into();
             cx.notify();
             return;
         }
@@ -205,7 +220,11 @@ impl Studio {
         } else if self.active_id.is_none() {
             self.bind_editor(self.files[first].id, cx);
         }
-        self.status = format!("Добавлено файлов: {}", self.files.len() - first);
+        self.status = tr_format!(
+            "Добавлено файлов: {}",
+            "Files added: {}",
+            self.files.len() - first
+        );
         self.advance(cx);
         cx.notify();
     }
@@ -296,14 +315,18 @@ impl Studio {
         } else if let Some(e) = self.history.iter().find(|e| e.id == id) {
             Input::Ready(e.clip.clone())
         } else {
-            file.state = TabState::Failed("Звук недоступен".into());
+            file.state = TabState::Failed(tr("Звук недоступен", "Audio unavailable").into());
             self.advance(cx);
             return;
         };
         file.state = TabState::Running;
         self.running_id = Some(id);
         self.started = Instant::now();
-        self.status = format!("Распознавание / {}", file.name);
+        self.status = tr_format!(
+            "Распознавание / {}",
+            "Transcribing / {}",
+            file.display_name()
+        );
         let progress = Arc::new(AtomicUsize::new(0));
         self.progress = Some(progress.clone());
         let job = Job {
@@ -328,7 +351,7 @@ impl Studio {
                 s.progress = None;
                 s.running_id = None;
                 let result = if progress.load(Ordering::Relaxed) == CANCEL {
-                    Err("Остановлено".to_owned())
+                    Err(tr("Остановлено", "Stopped").to_owned())
                 } else {
                     done
                 };
@@ -348,7 +371,7 @@ impl Studio {
         let Some(tab) = self.files.iter_mut().find(|f| f.id == id) else {
             return;
         };
-        let name = tab.name.clone();
+        let name = tab.display_name().to_owned();
         match done {
             Ok(entry) => {
                 tab.state = TabState::Ready;
@@ -365,28 +388,32 @@ impl Studio {
                     self.bind_editor(id, cx);
                 }
                 self.status = if empty {
-                    format!("{name} / Речь не найдена")
+                    tr_format!("{name} / Речь не найдена", "{name} / No speech detected")
                 } else {
-                    format!("{name} / Готово")
+                    tr_format!("{name} / Готово", "{name} / Done")
                 };
                 trim_audio(&mut self.history, self.active_id, 28_800_000);
             }
             Err(error) => {
-                tab.state =
-                    if self.history.iter().any(|e| {
-                        e.id == id && e.results.first().is_some_and(|r| r.label != "Микрофон")
-                    }) {
-                        TabState::Ready
-                    } else {
-                        TabState::Failed(error.clone())
-                    };
+                tab.state = if self
+                    .history
+                    .iter()
+                    .any(|e| e.id == id && e.results.first().is_some_and(|r| !r.is_recording()))
+                {
+                    TabState::Ready
+                } else {
+                    TabState::Failed(error.clone())
+                };
                 self.status = format!("{name} / {error}");
             }
         }
         if self.files.iter().any(|f| f.id == id && f.path.is_none())
             && let Some(message) = self.mic_notice.take()
         {
-            self.status = format!("{message} Сохраните WAV из вкладки.");
+            self.status = tr_format!(
+                "{message} Сохраните WAV из вкладки.",
+                "{message} Save the WAV file from this tab."
+            );
         }
     }
 
@@ -396,8 +423,18 @@ impl Studio {
             let Some(tab) = self.files.iter().find(|f| f.id == id) else {
                 return;
             };
-            let prompt=w.prompt(PromptLevel::Warning, "Закрыть вкладку?",
-              Some(&format!("{}\nВкладка будет исключена из очереди и отложенного экспорта. Несохранённые правки и звук микрофона будут потеряны.",tab.name)),&["Отмена","Закрыть"],cx);
+            let message = tr_format!(
+                "{}\nВкладка будет исключена из очереди и отложенного экспорта. Несохранённые правки и звук микрофона будут потеряны.",
+                "{}\nThis tab will be removed from the queue and the scheduled export. You’ll lose unsaved edits and microphone audio.",
+                tab.display_name(),
+            );
+            let prompt = w.prompt(
+                PromptLevel::Warning,
+                tr("Закрыть вкладку?", "Close tab?"),
+                Some(&message),
+                &[tr("Отмена", "Cancel"), tr("Закрыть", "Close")],
+                cx,
+            );
             cx.spawn(async move |view, cx| {
                 if matches!(prompt.await, Ok(1)) {
                     let _ = view.update(cx, |s, cx| s.remove_tab(id, cx));
@@ -481,7 +518,11 @@ impl Studio {
         };
         self.stop_sound();
         let request = self.sound_request;
-        self.status = "Читаю аудио для воспроизведения…".into();
+        self.status = tr(
+            "Читаю аудио для воспроизведения…",
+            "Loading audio for playback…",
+        )
+        .into();
         let task = cx.background_spawn(async move { crate::audio::load(&path, || true) });
         cx.spawn(async move |view, cx| {
             let pcm = task.await;
@@ -496,7 +537,7 @@ impl Studio {
                             e.clip.samples = audio.clone();
                         }
                         s.play(audio, from, cx);
-                        s.status = "Воспроизведение".into();
+                        s.status = tr("Воспроизведение", "Playing").into();
                     }
                     Err(e) => s.status = e,
                 }

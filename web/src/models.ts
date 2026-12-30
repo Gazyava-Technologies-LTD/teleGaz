@@ -1,3 +1,5 @@
+import { UserError } from './errors.ts'
+
 /// Файлы TinyASR загружаются только после команды пользователя. Модуль
 /// не запускает сеть при импорте и не включает веса в сборку Vite.
 export type ModelData = { asr: ArrayBuffer; vad: ArrayBuffer; para: ArrayBuffer }
@@ -35,12 +37,12 @@ const total = parts.reduce((sum, part) => sum + part.bytes, 0)
 const cacheName = 'telegaz-tinyasr-v1'
 
 function checkSize(part: Part, size: number) {
-  if (size !== part.bytes) throw new Error(`У файла ${part.name} неверный размер.`)
+  if (size !== part.bytes) throw new UserError('size', part.name)
 }
 
 function requireSecureOrigin() {
   if (!globalThis.crypto?.subtle) {
-    throw new Error('Для проверки моделей откройте teleGaz по HTTPS или на localhost.')
+    throw new UserError('secure')
   }
 }
 
@@ -48,7 +50,7 @@ async function verify(part: Part, data: ArrayBuffer): Promise<ArrayBuffer> {
   checkSize(part, data.byteLength)
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
   const hex = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')
-  if (hex !== part.sha256) throw new Error(`У файла ${part.name} не совпадает SHA-256.`)
+  if (hex !== part.sha256) throw new UserError('checksum', part.name)
   return data
 }
 
@@ -108,7 +110,7 @@ async function read(
       signal.throwIfAborted()
       const { done, value } = await reader.read()
       if (done) break
-      if (value.length > part.bytes - written) throw new Error(`Файл ${part.name} слишком большой.`)
+      if (value.length > part.bytes - written) throw new UserError('tooLarge', part.name)
       data.set(value, written)
       written += value.length
       report(written)
@@ -146,11 +148,11 @@ async function loadPart(
     sources.unshift({ url: `${import.meta.env.BASE_URL}models/${part.name}`, gzip: false })
   }
 
-  let detail = ''
+  let detail: UserError | undefined
   for (const source of sources) {
     signal.throwIfAborted()
     if (source.gzip && typeof DecompressionStream === 'undefined') {
-      throw new Error('Браузер не поддерживает распаковку gzip. Выберите три разархивированных файла вручную.')
+      throw new UserError('gzip')
     }
     try {
       const response = await fetch(source.url, {
@@ -163,10 +165,10 @@ async function loadPart(
     } catch (error) {
       // Отмена пользователем прекращает все попытки, включая запасной сервер.
       signal.throwIfAborted()
-      detail = error instanceof Error ? error.message : ''
+      detail = error instanceof UserError ? error : undefined
     }
   }
-  throw new Error(`Не удалось загрузить ${part.name}. ${detail} Можно выбрать файлы вручную.`)
+  throw detail ?? new UserError('download', part.name)
 }
 
 export async function loadModels(
@@ -205,7 +207,7 @@ export async function importModels(files: File[]): Promise<ModelData> {
   const selected = parts.map(part => {
     const matches = files.filter(file => file.name.toLowerCase() === part.name)
     const file = matches[0]
-    if (!file || matches.length !== 1) throw new Error(`Выберите один файл ${part.name}.`)
+    if (!file || matches.length !== 1) throw new UserError('missing', part.name)
     checkSize(part, file.size)
     return { part, file }
   })

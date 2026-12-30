@@ -1,5 +1,6 @@
 //! Задания для рабочего потока. Никаких объектов окна и устройств внутри.
 //! Одно декодирование файла кормит обе модели в режиме сравнения.
+use crate::i18n::tr;
 use crate::{
     audio, download,
     engine::{Precision, Segment, Transcript},
@@ -28,7 +29,7 @@ impl Mode {
             Self::Full => "FP32",
             Self::Both => "A/B",
             Self::Extra(id) => gigaam::name(id)
-                .or_else(|| catalog_item(id).map(|m| m.title))
+                .or_else(|| catalog_item(id).map(|m| m.title()))
                 .unwrap_or(id),
         }
     }
@@ -59,6 +60,14 @@ pub struct Clip {
     pub peaks: Vec<f32>,
 }
 impl Clip {
+    /// Имя файла всегда показываем как есть, даже если оно совпало с переводом.
+    pub fn display_name(&self) -> &str {
+        if self.recording.is_some() {
+            tr("Запись с микрофона", "Microphone recording")
+        } else {
+            &self.name
+        }
+    }
     pub fn unsaved_audio(&self) -> bool {
         self.recording
             .as_ref()
@@ -97,6 +106,17 @@ pub struct Recognition {
     pub highlight: Vec<std::ops::Range<usize>>,
 }
 impl Recognition {
+    /// В журнале храним стабильный ключ, чтобы смена языка не меняла результат.
+    pub fn is_recording(&self) -> bool {
+        self.label == "Microphone"
+    }
+    pub fn display_label(&self) -> &'static str {
+        if self.is_recording() {
+            tr("Микрофон", "Microphone")
+        } else {
+            Mode::Extra(self.label).label()
+        }
+    }
     /// Ручные изменения не участвуют ни в подсветке расхождений, ни в SRT.
     pub fn display(&self) -> &str {
         self.edited.as_deref().unwrap_or(&self.text.text)
@@ -128,7 +148,7 @@ impl Entry {
             beam: 0,
             chosen: 0,
             results: vec![Recognition {
-                label: "Микрофон",
+                label: "Microphone",
                 text: Transcript::default(),
                 load: None,
                 edited: None,
@@ -172,7 +192,7 @@ impl Job {
             Input::Ready(c) => c,
         };
         if clip.samples.is_empty() {
-            return Err("Пустая звуковая дорожка".into());
+            return Err(tr("Пустая звуковая дорожка", "Empty audio track").into());
         }
 
         let blank = |label, text, load| Recognition {
@@ -192,7 +212,11 @@ impl Job {
         // находиться в каталоге, который заполняется только по кнопке.
         if let Mode::Extra(id) = self.mode {
             if !languages(self.mode).contains(&self.lang) {
-                return Err("Выберите язык из пакета".into());
+                return Err(tr(
+                    "Выберите язык из пакета",
+                    "Choose a language included in the model",
+                )
+                .into());
             }
             let beginning = Instant::now();
             let (text, load) = if native(self.mode) {
@@ -228,7 +252,7 @@ impl Job {
             return Ok(Entry {
                 id: self.id,
                 clip,
-                results: vec![blank(self.mode.label(), text, load)],
+                results: vec![blank(id, text, load)],
                 language: self.lang,
                 beam: if native(self.mode) { self.beam } else { 0 },
                 chosen: 0,
@@ -255,7 +279,7 @@ impl Job {
         let mut loaded = Vec::new();
         for p in variants {
             if self.status.load(Ordering::Relaxed) == CANCEL {
-                return Err("Остановлено".into());
+                return Err(tr("Остановлено", "Stopped").into());
             }
             loaded.push(cache.load(&dir, p.file(), threads)?);
         }
@@ -274,7 +298,7 @@ impl Job {
             };
             let text = asr.run(&clip.samples, self.lang, self.beam, update)?;
             if !update(1.) {
-                return Err("Остановлено".into());
+                return Err(tr("Остановлено", "Stopped").into());
             }
             Ok(blank(variants[i].label(), text, Some(*load)))
         };
@@ -285,7 +309,9 @@ impl Job {
                     .spawn_scoped(scope, || run(1));
                 let a = run(0);
                 let b = match other {
-                    Ok(handle) => handle.join().map_err(|_| "Ошибка потока FP32")?,
+                    Ok(handle) => handle
+                        .join()
+                        .map_err(|_| tr("Ошибка потока FP32", "FP32 worker thread failed"))?,
                     Err(_) => run(1),
                 };
                 Ok(vec![a?, b?])

@@ -1,19 +1,27 @@
-# teleGaz 1.2.0 по-русски
+# teleGaz 1.3.0 по-русски
 
-[Пакетная расшифровка](#пакетная-расшифровка) / [Обзор на английском](../README.md) / [Модели и лицензии](../THIRD_PARTY.md) / [Результаты и методика](figures/README.md)
+[Открыть в браузере](https://gazyava-technologies-ltd.github.io/teleGaz/) / [Пакетная расшифровка](#пакетная-расшифровка) / [Газировка 3D](#газировка-3d) / [Обзор на английском](../README.md) / [Модели и лицензии](../THIRD_PARTY.md) / [Результаты и методика](figures/README.md)
+
+В 1.3.0 на сайте и в программе можно выбрать русский или английский интерфейс. Настольная версия получила отдельную игру «Газировка 3D». Пока обрабатываются записи, можно собрать свой напиток или приготовить заказ.
+
+## В браузере
+
+[Открой teleGaz Web](https://gazyava-technologies-ltd.github.io/teleGaz/) и выбери язык речи. Для TinyASR INT4 доступны русский, английский и украинский. Нажми **Загрузить модель** и перетащи файлы или запиши голос с микрофона. На повторном запуске браузер может взять модель из кэша.
+
+Аудио обрабатывается в браузере. Вкладки позволяют исправлять текст, **TXT** сохраняет одну расшифровку, **ZIP** собирает готовые тексты после завершения очереди. Сохрани их до перезагрузки страницы. Игры, FP32 и экспорт в папку доступны в настольной версии. [Как устроен сайт и как собрать его у себя](../web/README.md).
 
 ## Запуск
 
-[В выпуске 1.2.0](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/tag/v1.2.0) есть шесть сборок без установщика. Выбери архив для своей системы и процессора. Сверь контрольную сумму архива со значением в `SHA256SUMS.txt`.
+[В выпуске 1.3.0](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/tag/v1.3.0) есть шесть сборок без установщика. Выбери архив для своей системы и процессора. Сверь контрольную сумму архива со значением в [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/SHA256SUMS.txt).
 
 | Система | Процессор | Архив |
 | --- | --- | --- |
-| Windows | Intel или AMD x64 | [teleGaz-1.2.0-Windows-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-x64.zip) |
-| Windows 11 для Arm | ARM64 | [teleGaz-1.2.0-Windows-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-arm64.zip) |
-| macOS | Intel | [teleGaz-1.2.0-macOS-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-x64.zip) |
-| macOS | Apple silicon | [teleGaz-1.2.0-macOS-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-arm64.zip) |
-| Linux | x64 (`x86_64`) | [teleGaz-1.2.0-Linux-x64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-x64.tar.gz) |
-| Linux | ARM64 (`aarch64`) | [teleGaz-1.2.0-Linux-arm64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-arm64.tar.gz) |
+| Windows | Intel или AMD x64 | [teleGaz-1.3.0-Windows-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-x64.zip) |
+| Windows 11 для Arm | ARM64 | [teleGaz-1.3.0-Windows-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-arm64.zip) |
+| macOS | Intel | [teleGaz-1.3.0-macOS-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-x64.zip) |
+| macOS | Apple silicon | [teleGaz-1.3.0-macOS-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-arm64.zip) |
+| Linux | x64 (`x86_64`) | [teleGaz-1.3.0-Linux-x64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-x64.tar.gz) |
+| Linux | ARM64 (`aarch64`) | [teleGaz-1.3.0-Linux-arm64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-arm64.tar.gz) |
 
 - **Windows** — распакуй ZIP и открой `teleGaz.exe`. Обе сборки без цифровой подписи.
 - **macOS** — распакуй ZIP и открой `teleGaz.app`. Данные хранятся в `~/Library/Application Support/teleGaz`. Подпись ad hoc, нотарификации Apple нет. macOS может заблокировать первый запуск.
@@ -21,7 +29,11 @@
 
 На Windows и Linux выбери папку с правом записи. Модели и настройки хранятся рядом с программой. Для обновления закрой teleGaz и замени только исполняемый файл.
 
-Если рядом с этим проектом уже есть `teleGaz.exe` и папка `models`, просто открой EXE.
+### Язык и проверка обновлений
+
+Открой **Настройки** через **Ctrl+,** на компьютере или шестерёнку в шапке сайта. Выбери **Русский** или **English**. Язык интерфейса сохраняется в `settings.json` на компьютере и в `localStorage` на сайте. Язык речи выбирается отдельно в окне расшифровки.
+
+Нажми **F1** на компьютере или открой **Настройки → О программе** на сайте. По кнопке **Проверить обновления** teleGaz запрашивает последний стабильный выпуск для компьютера через публичный API GitHub. Записи и расшифровки в запрос не попадают. Скачать архив и установить обновление можно вручную.
 
 ### Сборка из исходников на Windows
 
@@ -41,7 +53,7 @@ cargo run --release --locked
 
 ## Первая расшифровка
 
-1. Выбери язык записи в боковой панели. На узком экране **Ctrl+B** открывает настройки поверх рабочей области.
+1. Выбери язык записи в боковой панели. На узком экране **Ctrl+B** открывает панель распознавания поверх рабочей области.
 2. Перетащи записи в окно или выдели несколько файлов через **Ctrl+O**. Чтобы записать себя, нажми **Ctrl+R** и повтори для остановки. Распознавание начнётся после остановки записи.
 3. Открой **По времени** и нажми нужную фразу для прослушивания. **SRT** сохраняет исходные сегменты с метками времени.
 4. Внеси правки во вкладке **Текст** и сохрани их через **Ctrl+S**. Правки не меняют исходные субтитры.
@@ -92,6 +104,31 @@ cargo run --release --locked
 - При повторном распознавании teleGaz сохраняет в памяти последние модели TinyASR. Для освобождения памяти выбери **Ctrl+K → Выгрузить модели из памяти**.
 - В режиме A/B два распознавателя делят выбранное число потоков. При одном потоке они работают по очереди. [Два эксперимента на Ryzen 5 7500F](PERFORMANCE.md) показывают разницу во времени обработки.
 
+## Газировка 3D
+
+Нажми на стаканчик в шапке настольного приложения или используй **Ctrl+Shift+G**. Ещё один вход в игру есть в **Аркаде**. Игра работает в GPUI и обходится без речевых моделей.
+
+В свободном режиме попробуй имбирный эль, мятный сироп и дольку лайма. Стакан вмещает 360 мл. В режиме заказов подбери два напитка, сироп и добавку по рецепту. Четыре точных совпадения без лишних ингредиентов дают пять звёзд. За несколько идеальных заказов подряд начисляются дополнительные очки.
+
+| Управление | Действие |
+| --- | --- |
+| **1** | Выбрать один из 42 напитков |
+| **2** | Открыть 42 сиропа |
+| **3** | Открыть 42 добавки |
+| Зажать левую кнопку внутри стакана | Мешать кругами, встряхивать резкими движениями или тянуть к краю, чтобы разлить |
+| Зажать правую кнопку и двигать мышь | Осмотреть зал ресторана |
+| **F3** | Показать частоту кадров, которые получает окно |
+| **F4** | Развернуть вид на ресторан или вернуть панели |
+| **Пробел** | Размешать напиток |
+| **Enter** | Подать напиток, когда все порции уже в стакане |
+| **F5** | Подать самому крупным планом. Наведи на рот и зажми левую кнопку. Отпусти, чтобы прервать струю. Enter завершит подачу автоматически. |
+| **Backspace** или **Ctrl+Z** | Убрать последний ингредиент |
+| **Esc** | Закрыть окно игры |
+
+Если в ручном режиме пролить мимо больше 15% заказа, максимальная оценка снизится. Если налить больше 360 мл, излишек стечёт по стенке на пол. В рецепте и при оценке заказа учитывается остаток в стакане. Кнопка **Очистить** заодно убирает лужу. Во время подачи можно вращать камеру вокруг гостя любой кнопкой мыши. GPUI запрашивает кадры в такт дисплею. Реальная частота зависит от компьютера, экрана и размера окна.
+
+Любимый рецепт, вид стакана и игровые результаты сохраняются в `soda.json` в папке данных программы.
+
 ## Оформление
 
 ![Темы teleGaz](figures/themes.svg)
@@ -104,6 +141,8 @@ cargo run --release --locked
 | --- | --- |
 | Запуск и поиск папки приложения | [main.rs](../src/main.rs) |
 | Реакция на клики, хранение настроек и фоновые задачи | [app.rs](../src/app.rs) |
+| Переводы на компьютере и на сайте | [i18n.rs](../src/i18n.rs), [locale.ts](../web/src/locale.ts) и [errors.ts](../web/src/errors.ts) |
+| Настройки и ручная проверка выпусков | [settings.rs](../src/app/settings.rs) на компьютере, [Settings.tsx](../web/src/Settings.tsx) и [releases.ts](../web/src/releases.ts) на сайте |
 | Очередь и вкладки файлов | [batch.rs](../src/app/batch.rs) и [file_tabs.rs](../src/app/file_tabs.rs) |
 | Отложенный экспорт и создание TXT или ZIP | [export_ui.rs](../src/app/export_ui.rs) и [batch_export.rs](../src/batch_export.rs) |
 | Палитра команд и кнопки | [ui.rs](../src/app/ui.rs) и [widgets.rs](../src/app/widgets.rs) |
@@ -113,6 +152,7 @@ cargo run --release --locked
 | Выбор движка и построение SRT | [worker.rs](../src/worker.rs) и [cache.rs](../src/cache.rs) |
 | Сохранение WAV, TXT и SRT | [exports.rs](../src/exports.rs) |
 | Игровые правила и отрисовка | [arcade](../src/arcade) и [playroom.rs](../src/app/playroom.rs) |
+| Напитки, движение жидкости и отрисовка стакана | [stock.rs](../src/soda/stock.rs), [sim.rs](../src/soda/sim.rs) и [render.rs](../src/soda/render.rs) |
 | Распознавание | [TinyASR](../src/engine.rs), [Whisper](../whisper/src/lib.rs) и [GigaAM](../src/gigaam.rs) |
 | Сопоставление слов и ручная правка | [diff.rs](../src/diff.rs) и [editor.rs](../src/editor.rs) |
 

@@ -1,6 +1,6 @@
 {
   "name": "telegaz-web",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Browser transcription with TinyASR in Rust and WebAssembly",
   "scripts": {
     "dev": "vite",

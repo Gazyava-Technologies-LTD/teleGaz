@@ -2,6 +2,7 @@
 //! Каталог статический. Чтение списка и проверка наличия моделей не требуют сети.
 //! Загрузку следует запускать в рабочем потоке, не в обработчике отрисовки.
 
+use crate::i18n::{tr, tr_format};
 #[path = "fp32.rs"]
 mod fp32;
 
@@ -24,7 +25,7 @@ pub enum Source {
 #[derive(Clone, Copy, Debug)]
 pub struct Model {
     pub id: &'static str,
-    pub title: &'static str,
+    title: (&'static str, &'static str),
     pub languages: &'static [&'static str],
     /// Размер самой модели с Hugging Face. Для расчёта всех недостающих
     /// зависимостей используйте download_bytes.
@@ -119,7 +120,7 @@ macro_rules! whisper {
     ($id:literal,$title:literal,$rev:literal,$config:literal,$n:literal,$hash:literal) => {
         Model {
             id: $id,
-            title: $title,
+            title: ($title, $title),
             languages: &[
                 "ru", "en", "uk", "fr", "de", "es", "it", "pt", "pl", "cs", "sk", "kk", "be", "zh",
             ],
@@ -148,7 +149,7 @@ macro_rules! whisper {
 // репозиториев. Некоторые .gz различаются даже по размеру. GitHub хранит
 // сами архивы в Git, а не текстовые указатели Git LFS.
 macro_rules! pack {
-    ($id:literal,$title:literal,$langs:expr,$n:literal,$hash:literal,$gh_n:literal,$blob:literal) => {
+    ($id:literal,$title:expr,$langs:expr,$n:literal,$hash:literal,$gh_n:literal,$blob:literal) => {
         Model {
             id: $id,
             title: $title,
@@ -172,7 +173,7 @@ macro_rules! pack {
 
 const QUICK: Model = pack!(
     "en-ru-uk",
-    "TinyASR INT4",
+    ("TinyASR INT4", "TinyASR INT4"),
     &["en", "ru", "uk"],
     33_400_935,
     "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
@@ -181,7 +182,7 @@ const QUICK: Model = pack!(
 );
 const FULL: Model = Model {
     id: FP32,
-    title: "TinyASR FP32",
+    title: ("TinyASR FP32", "TinyASR FP32"),
     languages: QUICK.languages,
     bytes: 1_949 + 38_868 + 1_001_368 + 264_887_600,
     whisper: false,
@@ -227,27 +228,30 @@ pub static CATALOG: &[Model] = &[
     whisper!("whisper-base", "Whisper Base",
         "e37978b90ca9030d5170a5c07aadb050351a65bb", "708cca09e7e8a9364e444efe8b4f9c2691fc5f51",
         290_403_936, "07cadb9f25677c8d50df603e66a98fbd842cce45047139baeb16e6219a1e807b"),
-    pack!("fr-de", "Французский и немецкий", &["fr","de"],
+    pack!("fr-de", ("Французский и немецкий", "French and German"), &["fr","de"],
         32_274_593, "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226",
         32_274_593, "12ade73014b8d33d2b7b12fa23b8e8fd5e9180e0"),
-    pack!("en-es-it-pt", "Английский, испанский, итальянский и португальский", &["en","es","it","pt"],
+    pack!("en-es-it-pt", ("Английский, испанский, итальянский и португальский", "English, Spanish, Italian and Portuguese"), &["en","es","it","pt"],
         32_201_841, "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
         32_201_841, "fa7fd4dd5521159511303a93b307cef17dfbd7b7"),
-    pack!("kk-ky", "Казахский и кыргызский", &["kk","ky"],
+    pack!("kk-ky", ("Казахский и кыргызский", "Kazakh and Kyrgyz"), &["kk","ky"],
         37_766_858, "9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12",
         37_766_871, "2c7ee4f5d434a94861f4b47bc2fa406a59605ee1"),
-    pack!("be", "Белорусский", &["be"],
+    pack!("be", ("Белорусский", "Belarusian"), &["be"],
         36_771_925, "550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744",
         36_771_925, "4511fad2161cfce94c09f848f9a7ce9930f0c2af"),
-    pack!("zh", "Китайский", &["zh"],
+    pack!("zh", ("Китайский", "Chinese"), &["zh"],
         37_248_428, "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59",
         37_248_441, "ba43ae0609a817720c61a403bf7f7dd3039740b4"),
-    pack!("pl-cs-sk", "Польский, чешский и словацкий", &["pl","cs","sk"],
+    pack!("pl-cs-sk", ("Польский, чешский и словацкий", "Polish, Czech and Slovak"), &["pl","cs","sk"],
         31_813_763, "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd",
         31_813_790, "793fdfaa21522e330f0e2d62b8bd8154be4d40df"),
 ];
 
 impl Model {
+    pub fn title(&self) -> &'static str {
+        tr(self.title.0, self.title.1)
+    }
     fn destination(&self, models: &Path) -> PathBuf {
         if self.whisper {
             models.join(self.id)
@@ -263,7 +267,13 @@ impl Model {
                 .github
                 .as_ref()
                 .map(std::slice::from_ref)
-                .ok_or_else(|| format!("Для {} выберите Hugging Face.", self.title)),
+                .ok_or_else(|| {
+                    tr_format!(
+                        "Для {} выберите Hugging Face.",
+                        "Select Hugging Face for {}.",
+                        self.title()
+                    )
+                }),
         }
     }
 
@@ -369,14 +379,17 @@ impl Drop for Stage {
 }
 
 fn io_error(e: std::io::Error) -> String {
-    format!("Не удалось записать или прочитать модель. {e}")
+    tr_format!(
+        "Не удалось записать или прочитать модель. {e}",
+        "Could not read or write the model. {e}"
+    )
 }
 
 fn proceed(cb: &mut impl FnMut(u64, u64) -> bool, done: u64, total: u64) -> Result<(), String> {
     if cb(done, total) {
         Ok(())
     } else {
-        Err("Загрузка отменена.".into())
+        Err(tr("Загрузка отменена.", "Download cancelled.").into())
     }
 }
 
@@ -398,15 +411,23 @@ fn verified_copy(
     let mut buf = vec![0; 128 * 1024];
     let mut wrote = 0u64;
     loop {
-        let n = input
-            .read(&mut buf)
-            .map_err(|e| format!("Не удалось получить {}. {e}", file.filename))?;
+        let n = input.read(&mut buf).map_err(|e| {
+            tr_format!(
+                "Не удалось получить {}. {e}",
+                "Could not download {}. {e}",
+                file.filename
+            )
+        })?;
         if n == 0 {
             break;
         }
         wrote += n as u64;
         if wrote > file.size {
-            return Err(format!("Размер {} превышает ожидаемый.", file.filename));
+            return Err(tr_format!(
+                "Размер {} превышает ожидаемый.",
+                "{} is larger than expected.",
+                file.filename
+            ));
         }
         let bytes = &buf[..n];
         sha.update(bytes);
@@ -417,8 +438,9 @@ fn verified_copy(
         proceed(progress, already + wrote, total)?;
     }
     if wrote != file.size {
-        return Err(format!(
+        return Err(tr_format!(
             "Получен неполный файл {}. Повторите загрузку.",
+            "Incomplete download of {}. Try again.",
             file.filename
         ));
     }
@@ -428,8 +450,9 @@ fn verified_copy(
         Checksum::GitBlob(id) => hex::encode(git.finalize()) == id,
     };
     if !matched {
-        return Err(format!(
+        return Err(tr_format!(
             "Контрольная сумма {} не совпала. Установка прервана.",
+            "Checksum mismatch for {}. Installation stopped.",
             file.filename
         ));
     }
@@ -446,8 +469,9 @@ fn verified_copy(
         proceed(progress, already + wrote, total)?;
     }
     if on_disk.finalize() != digest {
-        return Err(format!(
+        return Err(tr_format!(
             "Ошибка проверки SHA-256 после записи {}.",
+            "SHA-256 verification failed after writing {}.",
             file.filename
         ));
     }
@@ -469,15 +493,22 @@ fn unpack(
     let mut buf = vec![0; 128 * 1024];
     let mut nbytes = 0usize;
     loop {
-        let n = input
-            .read(&mut buf)
-            .map_err(|e| format!("Ошибка распаковки модели. {e}"))?;
+        let n = input.read(&mut buf).map_err(|e| {
+            tr_format!(
+                "Ошибка распаковки модели. {e}",
+                "Could not unpack the model. {e}"
+            )
+        })?;
         if n == 0 {
             break;
         }
         nbytes += n;
         if nbytes > 128 * 1024 * 1024 {
-            return Err("Размер распакованной модели превышает допустимый.".into());
+            return Err(tr(
+                "Размер распакованной модели превышает допустимый.",
+                "The unpacked model is too large.",
+            )
+            .into());
         }
         sha.update(&buf[..n]);
         out.write_all(&buf[..n]).map_err(io_error)?;
@@ -495,12 +526,17 @@ fn unpack(
     };
     if let Some(expected) = expected {
         if hex::encode(sha.finalize()) != expected {
-            return Err(format!(
-                "Контрольная сумма {name} после распаковки не совпала."
+            return Err(tr_format!(
+                "Контрольная сумма {name} после распаковки не совпала.",
+                "Checksum mismatch for {name} after extraction."
             ));
         }
     } else if !has_header(target) {
-        return Err("В архиве отсутствует модель TinyASR.".into());
+        return Err(tr(
+            "В архиве отсутствует модель TinyASR.",
+            "The archive does not contain a TinyASR model.",
+        )
+        .into());
     }
     Ok(())
 }
@@ -535,8 +571,9 @@ fn install_using(
     }
     for dest in &destinations {
         if dest.try_exists().map_err(io_error)? {
-            return Err(format!(
+            return Err(tr_format!(
                 "Файл или папка «{}» уже существует. Сохраните отдельно и повторите установку.",
+                "A file or folder named “{}” already exists. Save it elsewhere and try installing again.",
                 dest.display()
             ));
         }
@@ -583,10 +620,17 @@ fn install_using(
     // не удался, следующая попытка сможет переиспользовать готовые файлы.
     proceed(&mut progress, total, total)?;
     for dest in destinations {
-        let name = dest.file_name().ok_or("Не задано имя файла модели.")?;
+        let name = dest.file_name().ok_or(tr(
+            "Не задано имя файла модели.",
+            "No model filename specified.",
+        ))?;
         let ready = stage.0.join(name);
         if dest.try_exists().map_err(io_error)? {
-            return Err("Модель уже установлена другим процессом.".into());
+            return Err(tr(
+                "Модель уже установлена другим процессом.",
+                "Another process has already installed the model.",
+            )
+            .into());
         }
         fs::rename(ready, dest).map_err(io_error)?;
     }
@@ -603,7 +647,7 @@ pub fn install(
     source: Source,
     progress: impl FnMut(u64, u64) -> bool,
 ) -> Result<(), String> {
-    let m = model(id).ok_or("Неизвестная модель.")?;
+    let m = model(id).ok_or(tr("Неизвестная модель.", "Unknown model."))?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
         .max_redirects(6)
@@ -620,10 +664,17 @@ pub fn install(
             .header("Accept-Encoding", "identity")
             .call()
             .map_err(|e| {
-                format!("Не удалось загрузить модель. Проверьте соединение и источник. {e}")
+                tr_format!(
+                    "Не удалось загрузить модель. Проверьте соединение и источник. {e}",
+                    "Could not download the model. Check your connection and download source. {e}"
+                )
             })?;
         if response.status().as_u16() != 200 {
-            return Err(format!("Сервер вернул код {}.", response.status()));
+            return Err(tr_format!(
+                "Сервер вернул код {}.",
+                "The server returned status code {}.",
+                response.status()
+            ));
         }
         Ok(Box::new(response.into_body().into_reader()))
     })
@@ -721,7 +772,7 @@ mod tests {
         };
         let m = Model {
             id: "fixture",
-            title: "Test",
+            title: ("Test", "Test"),
             languages: &[],
             bytes: 6,
             whisper: true,

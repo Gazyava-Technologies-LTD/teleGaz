@@ -11,10 +11,11 @@ import { downloadText, downloadZip } from './audio'
 import { useQueue, type Clip, type Language } from './queue'
 import { modelsCached } from './models'
 import { Recorder } from './Recorder'
+import { Settings } from './Settings'
+import { repo } from './releases'
+import { applyLocale, labels, savedLocale } from './locale'
+import { describe, problemOf, type Problem } from './errors'
 import './style.css'
-
-const repo = 'https://github.com/Gazyava-Technologies-LTD/teleGaz'
-const languages = { ru: 'Русский', en: 'English', uk: 'Українська' }
 
 // Спокойная заставка до выбора записи. Огибающая нарисована в SVG,
 // никаких чужих звуков или декоративных аудиофайлов сайт не загружает.
@@ -29,14 +30,14 @@ function Wave() {
   </svg>
 }
 
-function Player({ file }: { file: File }) {
+function Player({ file, label }: { file: File; label: string }) {
   const ref = useRef<HTMLAudioElement>(null)
   useEffect(() => {
     const url = URL.createObjectURL(file)
     if (ref.current) ref.current.src = url
     return () => URL.revokeObjectURL(url)
   }, [file])
-  return <audio controls preload="metadata" ref={ref} aria-label="Прослушать запись" />
+  return <audio controls preload="metadata" ref={ref} aria-label={label} />
 }
 
 function StateIcon({ clip }: { clip: Clip }) {
@@ -48,6 +49,9 @@ function StateIcon({ clip }: { clip: Clip }) {
 
 function App() {
   const q = useQueue()
+  const [locale, setLocale] = useState(savedLocale)
+  const t = labels[locale]
+  useEffect(() => applyLocale(locale), [locale])
   const [dark, setDark] = useState(() => {
     try { return (localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' }
     catch { return false }
@@ -56,7 +60,8 @@ function App() {
   const [selected, setSelected] = useState('')
   const [drag, setDrag] = useState(false)
   const [cached, setCached] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<Problem>()
+  const alert = q.error ?? notice
   const [copied, setCopied] = useState('')
   const audio = useRef<HTMLInputElement>(null)
   const models = useRef<HTMLInputElement>(null)
@@ -79,18 +84,32 @@ function App() {
   }, [dark])
 
   useEffect(() => {
-    document.querySelector('.tab[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const tab = document.querySelector<HTMLElement>('.tab[aria-current="true"]')
+    const strip = tab?.parentElement
+    if (!tab || !strip) return
+    // Активная вкладка может уйти за край при повороте телефона или
+    // сужении окна. Двигаем только ленту, сохраняя место чтения в редакторе.
+    const reveal = () => {
+      const current = tab.getBoundingClientRect()
+      const visible = strip.getBoundingClientRect()
+      if (current.left < visible.left) strip.scrollLeft += current.left - visible.left
+      else if (current.right > visible.right) strip.scrollLeft += current.right - visible.right
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(strip)
+    return () => observer.disconnect()
   }, [active?.id])
 
   function add(files: File[], lang: Language) {
     if (!files.length) return
-    setNotice('')
+    setNotice(undefined)
     const first = q.add(files, lang)
     if (!active) setSelected(first)
   }
 
   function close(clip: Clip) {
-    if (clip.state === 'done' && clip.text && !confirm('Закрыть «' + clip.file.name + '»? Несохранённые правки будут потеряны.')) return
+    if (clip.state === 'done' && clip.text && !confirm(t.confirmClose(clip.file.name))) return
     if (clip === active) {
       const i = q.clips.indexOf(clip)
       setSelected((q.clips[i + 1] ?? q.clips[i - 1])?.id || '')
@@ -101,10 +120,18 @@ function App() {
   async function copy(clip: Clip) {
     try {
       await navigator.clipboard.writeText(clip.text)
-      setNotice('')
+      setNotice(undefined)
       setCopied(clip.id)
       window.setTimeout(() => setCopied(''), 1800)
-    } catch { setNotice('Нет доступа к буферу обмена. Выделите текст и скопируйте вручную.') }
+    } catch { setNotice({ code: 'noClipboard' }) }
+  }
+
+  function save(zip: boolean) {
+    setNotice(undefined)
+    try {
+      if (zip) downloadZip(done.map(c => ({ name: c.file.name, text: c.text })), t.recording)
+      else if (active) downloadText(active.file.name, active.text, t.recording)
+    } catch (error) { setNotice(problemOf(error, 'export')) }
   }
 
   return <div className="page"
@@ -119,24 +146,25 @@ function App() {
       <div className="brand"><img src={import.meta.env.BASE_URL + 'speaker.svg'} alt="" />teleGaz<span>Web</span></div>
       <nav>
         <a href={repo} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={15} /></a>
-        <Button size="icon-sm" variant="ghost" aria-label="Сменить тему" title="Сменить тему" onClick={() => setDark(!dark)}>
+        <Button size="icon-sm" variant="ghost" aria-label={t.switchTheme} title={t.switchTheme} onClick={() => setDark(!dark)}>
           {dark ? <Sun /> : <Moon />}
         </Button>
+        <Settings locale={locale} setLocale={setLocale} dark={dark} setDark={setDark} />
       </nav>
     </header>
     <main>
       <div className="heading">
-        <h1>Расшифровка</h1>
+        <h1>{t.heading}</h1>
         <Select value={language} onValueChange={value => {
           const lang = value as Language
           setLanguage(lang)
           q.setWaitingLanguage(lang)
         }}>
-          <SelectTrigger aria-label="Язык новых записей" title="Язык новых и ожидающих записей">
+          <SelectTrigger aria-label={t.speechLabel} title={t.speechHint}>
             <Languages /><SelectValue />
           </SelectTrigger>
           <SelectContent position="popper">
-            {Object.entries(languages).map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+            {Object.entries(t.speech).map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -144,60 +172,60 @@ function App() {
       <section className={'workspace' + (drag ? ' drag' : '') + (active ? ' opened' : '')}>
         {!active && <div className="empty">
           <Wave />
-          <h2>{drag ? 'Отпустите файлы' : 'Перетащите аудио сюда'}</h2>
-          <p>Один файл или несколько сразу</p>
+          <h2>{drag ? t.release : t.drop}</h2>
+          <p>{t.dropHint}</p>
         </div>}
         <div className="actions">
           <Button onClick={() => audio.current?.click()}>
-            {active ? <><Plus />Добавить</> : <><Upload />Выбрать файлы</>}
+            {active ? <><Plus />{t.add}</> : <><Upload />{t.choose}</>}
           </Button>
-          <Recorder onFile={file => add([file], language)} onError={setNotice} />
+          <Recorder locale={locale} onFile={file => add([file], language)} onError={setNotice} />
           {active && <div className="summary">
-            <span aria-live="polite">Готово {done.length} из {q.clips.length}{failed > 0 && ' · Ошибок ' + failed}</span>
+            <span aria-live="polite">{t.summary(done.length, q.clips.length, failed)}</span>
             {queued > 0 && ready && <Button variant="ghost" size="icon-sm"
-              aria-label={q.paused ? 'Продолжить очередь' : 'Пауза после текущего файла'}
-              title={q.paused ? 'Продолжить очередь' : 'Пауза после текущего файла'}
+              aria-label={q.paused ? t.resume : t.pause}
+              title={q.paused ? t.resume : t.pause}
               onClick={() => q.setPaused(!q.paused)}>{q.paused ? <Play /> : <Pause />}</Button>}
           </div>}
         </div>
-        {!active && <div className="formats">WAV, MP3, M4A, OGG, FLAC и другие</div>}
+        {!active && <div className="formats">{t.formats}</div>}
 
         {active && <>
-          <div className="tabs" aria-label="Записи">
+          <div className="tabs" aria-label={t.recordings}>
             {q.clips.map(c => <div key={c.id} className="tab" aria-current={c === active}>
               <button onClick={() => setSelected(c.id)} title={c.file.name}>
                 <StateIcon clip={c} /><span>{c.file.name}</span>
                 {c.state === 'running' && Math.round(c.progress * 100) + '%'}
               </button>
-              <button className="close" aria-label={'Закрыть ' + c.file.name} onClick={() => close(c)}><X /></button>
+              <button className="close" aria-label={t.close + ' ' + c.file.name} onClick={() => close(c)}><X /></button>
             </div>)}
           </div>
           <div className="editor">
-            <Player file={active.file} />
+            <Player file={active.file} label={t.listen} />
             {active.state === 'done'
-              ? <textarea key={active.id} aria-label="Текст расшифровки" value={active.text} spellCheck={false}
-                  placeholder="Речь не обнаружена. Здесь можно ввести текст."
+              ? <textarea key={active.id} aria-label={t.transcript} value={active.text} spellCheck={false}
+                  placeholder={t.placeholder}
                   onChange={e => { q.update(active.id, { text: e.target.value }); setCopied('') }} />
               : <div className="waiting" role="status">
                 <StateIcon clip={active} />
-                {active.state === 'failed' ? <>{active.error}
+                {active.state === 'failed' ? <>{active.error && describe(active.error, locale)}
                   <Button size="sm" variant="outline" onClick={() => q.update(active.id, { state: 'waiting', language, progress: 0 })}>
-                    <RotateCcw />Повторить
+                    <RotateCcw />{t.retry}
                   </Button></>
-                  : active.state === 'running' ? <>Распознаём речь · {Math.round(100 * active.progress)}%
+                  : active.state === 'running' ? <>{t.recognizing} · {Math.round(100 * active.progress)}%
                     <progress value={active.progress} max={1} /></>
-                  : loading ? 'Ожидание модели…' : !ready ? (cached ? 'Запустите модель ниже для начала расшифровки.' : 'Загрузите модель ниже для начала расшифровки.')
-                  : q.paused ? 'Очередь на паузе' : 'В очереди'}
+                  : loading ? t.waiting : !ready ? (cached ? t.startHint : t.loadHint)
+                  : q.paused ? t.paused : t.queued}
               </div>}
             <div className="exports">
-              <small>{languages[active.language]}{active.state === 'done' && ' · ' + (active.text.match(/\S+/g)?.length || 0) + ' сл.'}</small>
-              <Button variant="ghost" size="sm" aria-label="Копировать" title="Копировать" disabled={!active.text} onClick={() => copy(active)}>
-                {copied === active.id ? <><Check /><span>Готово</span></> : <><Copy /><span>Копировать</span></>}
+              <small>{t.speech[active.language]}{active.state === 'done' && ' · ' + t.words(active.text.match(/\S+/g)?.length || 0)}</small>
+              <Button variant="ghost" size="sm" aria-label={t.copy} title={t.copy} disabled={!active.text} onClick={() => copy(active)}>
+                {copied === active.id ? <><Check /><span>{t.copied}</span></> : <><Copy /><span>{t.copy}</span></>}
               </Button>
-              <Button variant="outline" size="sm" aria-label="Скачать TXT" disabled={active.state !== 'done'}
-                onClick={() => downloadText(active.file.name, active.text)}><Download />TXT</Button>
-              <Button size="sm" aria-label="Скачать ZIP" title="Скачать все готовые тексты" disabled={!done.length || !!queued}
-                onClick={() => downloadZip(done.map(c => ({ name: c.file.name, text: c.text })))}>
+              <Button variant="outline" size="sm" aria-label={t.txt} disabled={active.state !== 'done'}
+                onClick={() => save(false)}><Download />TXT</Button>
+              <Button size="sm" aria-label={t.zip} title={t.all} disabled={!done.length || !!queued}
+                onClick={() => save(true)}>
                 <FileArchive />ZIP
               </Button>
             </div>
@@ -208,23 +236,24 @@ function App() {
       <div className="engine">
         <Cpu className="chip" />
         <div className="model-label"><strong>TinyASR <span>INT4</span></strong>
-          <span data-testid="status" role="status">{ready ? <><Check size={14} />Готова</> :
-            loading ? (q.progress === 1 ? 'Запускаем…' : 'Загружаем ' + Math.floor(q.progress * 100) + '%') : cached ? 'Сохранена в браузере' : 'Модель речи · 36 МБ'}</span>
+          <span data-testid="status" role="status">{ready ? <><Check size={14} />{t.ready}</> :
+            loading ? (q.progress === 1 ? t.starting : t.loading + ' ' + Math.floor(q.progress * 100) + '%') : cached ? t.cached : t.modelSize}</span>
         </div>
         {loading && <progress max={1} value={q.progress} />}
-        {!ready && !loading && <Button variant="ghost" size="icon-sm" aria-label="Выбрать файлы модели"
-          title="Открыть en-ru-uk.tzf, tinypar.tpar и silero_vad.onnx с диска" onClick={() => models.current?.click()}><FolderOpen /></Button>}
+        {!ready && !loading && <Button variant="ghost" size="icon-sm" aria-label={t.openModels}
+          title={t.openHint} onClick={() => models.current?.click()}><FolderOpen /></Button>}
         {!ready && <Button className="model-button" variant={active && !loading ? 'default' : 'outline'} data-testid="model"
           onClick={() => loading ? q.reset() : q.load()}>
-          {loading ? <><X />Отмена</> : <>{cached ? <Play /> : <Download />}{q.error ? 'Повторить' : cached ? 'Запустить' : 'Загрузить'}{!q.error && <span> модель</span>}</>}
+          {loading ? <><X />{t.cancel}</> : <>{cached ? <Play /> : <Download />}{q.error ? t.retry : cached ? t.start : t.load}{!q.error && <span> {t.model}</span>}</>}
         </Button>}
-        {ready && <Button size="sm" variant="ghost" disabled={!!queued} title="Освободить оперативную память" onClick={() => q.reset()}>Выгрузить</Button>}
+        {ready && <Button size="sm" variant="ghost" disabled={!!queued} title={t.releaseMemory} onClick={() => q.reset()}>{t.unload}</Button>}
       </div>
-      {(q.error || notice) && <div className="message" role="alert">{q.error || notice}</div>}
-      <div className="privacy"><LockKeyhole />Аудио и текст остаются в браузере</div>
+      {alert && <div className="message" role="alert">{describe(alert, locale)}</div>}
+      <div className="privacy"><LockKeyhole />{t.privacy}</div>
     </main>
-    <footer><a href={repo + '/releases/latest'}>Скачать для компьютера <ArrowUpRight size={14} /></a>
-      <a href={repo + '/tree/main/web'}>Исходный код</a></footer>
+    <footer>
+      <a className="mx-auto" href={repo + '/releases/latest'}>{t.desktop} <ArrowUpRight size={14} /></a>
+    </footer>
   </div>
 }
 

@@ -3,10 +3,11 @@
 //! одного зерна партии, поэтому любую серию нажатий можно воспроизвести в тесте.
 
 use super::core::*;
+use crate::i18n::{tr, tr_format};
 use Action::*;
 use Tone::*;
 
-pub const LIST: [(&str, &str); 12] = [
+const LIST: [(&str, &str); 12] = [
     ("Змейка", "Соберите восемь яблок"),
     ("Бег с барьерами", "Прыгайте, когда барьер близко"),
     ("Серпантин", "Ищите разрыв между конусами"),
@@ -20,6 +21,27 @@ pub const LIST: [(&str, &str); 12] = [
     ("Переправа", "Прыгайте между плотами"),
     ("Сигнальная башня", "Запомните вспышки по порядку"),
 ];
+const LIST_EN: [(&str, &str); 12] = [
+    ("Snake", "Collect eight apples"),
+    ("Hurdles", "Jump as each hurdle approaches"),
+    ("Winding Road", "Find a gap between the cones"),
+    ("Ricochet", "Break the top row with the ball"),
+    ("Sky Gifts", "Catch parcels and avoid rocks"),
+    ("Mole Holes", "Tap each mole before it hides"),
+    ("Traffic Lights", "Avoid a false start"),
+    ("Precision Stop", "Line up the marker and the target"),
+    ("Balloon Shoot", "Aim ahead of the balloons"),
+    ("Arrow Beat", "Match the symbol at the bottom"),
+    ("River Crossing", "Jump between rafts"),
+    ("Signal Tower", "Remember the flashes in order"),
+];
+pub fn list() -> &'static [(&'static str, &'static str)] {
+    if crate::i18n::english() {
+        &LIST_EN
+    } else {
+        &LIST
+    }
+}
 
 const RULES: [&str; 12] = [
     "Стрелками ведите змейку к яблокам. Избегайте стен и собственного хвоста.",
@@ -35,6 +57,27 @@ const RULES: [&str; 12] = [
     "Пробел или ↑ для прыжка прямо. Пройдите по движущимся плотам до дальнего берега.",
     "Запомните порядок вспышек. Повторите кнопками или стрелками, пока не истекло время.",
 ];
+const RULES_EN: [&str; 12] = [
+    "Use the arrow keys to reach the apples. Avoid the walls and your own tail.",
+    "Press Space or ↑ to jump over 8 hurdles. You run automatically.",
+    "Use ← → to change lanes. Pass 10 gates by steering through the gaps.",
+    "Move the paddle with ← →. Its edges change the bounce angle. Keep the ball in play.",
+    "Move the basket with ← →. Catch 8 gifts and avoid the rocks. You have three lives.",
+    "Tap the mole marked M. Catch 10 moles. Three misses end the game.",
+    "Press Space when the light turns green. Make five starts without jumping the gun or being late.",
+    "Press Space when the slider is on target. Score 6 hits in 9 tries.",
+    "Press Space to shoot upwards. Hit 5 moving balloons with 12 arrows.",
+    "Press the matching arrow key as each symbol reaches the bottom. Hit 12 with three lives.",
+    "Press Space or ↑ to jump forward. Ride the moving rafts to the far bank.",
+    "Memorize the flashes. Repeat the sequence with the buttons or arrow keys before time runs out.",
+];
+pub fn rules() -> &'static [&'static str] {
+    if crate::i18n::english() {
+        &RULES_EN
+    } else {
+        &RULES
+    }
+}
 
 /// Направления по часовой стрелке. Противоположные направления отличаются на 2.
 const ARROWS: [&str; 4] = ["↑", "→", "↓", "←"];
@@ -138,7 +181,7 @@ pub struct Set {
     started: bool,
     points: usize,
     misses: usize,
-    end: Option<String>,
+    end: Option<Note>,
 }
 /// Включает обе крайние клетки, не задерживаясь на них на второй шаг.
 fn reflect(x: &mut usize, right: &mut bool) {
@@ -249,7 +292,10 @@ impl Set {
                 entered: 0,
                 left: 40,
             },
-            _ => unreachable!("индекс игры вне каталога"),
+            _ => unreachable!(
+                "{}",
+                tr("индекс игры вне каталога", "Game index out of range")
+            ),
         };
         Self {
             index,
@@ -314,7 +360,7 @@ impl Set {
                         let eating = n == *food;
                         let occupied = body.len() - usize::from(!eating);
                         if body[..occupied].contains(&n) {
-                            loss = Some("Змейка задела хвост");
+                            loss = Some(Note::new("Змейка задела хвост", "You hit your tail"));
                         } else {
                             if !eating {
                                 body.pop();
@@ -327,7 +373,7 @@ impl Set {
                             }
                         }
                     } else {
-                        loss = Some("Змейка встретила стену");
+                        loss = Some(Note::new("Змейка встретила стену", "You hit a wall"));
                     }
                 }
             }
@@ -339,7 +385,7 @@ impl Set {
                     *barrier -= 1;
                     *jump = jump.saturating_sub(1);
                     if *barrier == 1 && *jump == 0 {
-                        loss = Some("Вы задели барьер");
+                        loss = Some(Note::new("Вы задели барьер", "You hit a hurdle"));
                     }
                     if *barrier == 0 {
                         self.points += 1;
@@ -353,7 +399,7 @@ impl Set {
                     *row += 1;
                     if *row == 5 {
                         if *holes & (1 << *lane) == 0 {
-                            loss = Some("Конус на полосе");
+                            loss = Some(Note::new("Конус на полосе", "You hit a cone"));
                         } else {
                             self.points += 1;
                             *row = 0;
@@ -392,7 +438,10 @@ impl Set {
                             *dy = -1;
                             *y = 5;
                         } else {
-                            loss = Some("Мяч пролетел мимо ракетки");
+                            loss = Some(Note::new(
+                                "Мяч пролетел мимо ракетки",
+                                "The ball missed the paddle",
+                            ));
                         }
                     }
                 }
@@ -441,13 +490,13 @@ impl Set {
                     } else {
                         *elapsed += 1;
                         if *elapsed >= 12 {
-                            loss = Some("Время старта истекло");
+                            loss = Some(Note::new("Время старта истекло", "You started too late"));
                         }
                     }
                 }
                 if hit {
                     if *wait > 0 {
-                        loss = Some("Фальстарт");
+                        loss = Some(Note::new("Фальстарт", "False start"));
                     } else {
                         *sum += *elapsed;
                         self.points += 1;
@@ -474,7 +523,10 @@ impl Set {
                     let positions: Vec<_> = (0usize..9).filter(|i| i.abs_diff(*x) >= 3).collect();
                     *goal = positions[self.rng.roll(positions.len())];
                     if self.points + self.misses == 9 && self.points < 6 {
-                        loss = Some("Девять попыток закончились");
+                        loss = Some(Note::new(
+                            "Девять попыток закончились",
+                            "All nine attempts used",
+                        ));
                     }
                 }
             }
@@ -497,7 +549,7 @@ impl Set {
                             }
                             *arrow = None;
                             if self.points + self.misses == 12 && self.points < 5 {
-                                loss = Some("Стрелы закончились");
+                                loss = Some(Note::new("Стрелы закончились", "Out of arrows"));
                             }
                         }
                     }
@@ -529,12 +581,18 @@ impl Set {
                     if (1..=5).contains(y) {
                         if *y % 2 == 1 {
                             if *x == 8 {
-                                loss = Some("Вас унесло течением");
+                                loss = Some(Note::new(
+                                    "Вас унесло течением",
+                                    "The current swept you away",
+                                ));
                             } else {
                                 *x += 1;
                             }
                         } else if *x == 0 {
-                            loss = Some("Вас унесло течением");
+                            loss = Some(Note::new(
+                                "Вас унесло течением",
+                                "The current swept you away",
+                            ));
                         } else {
                             *x -= 1;
                         }
@@ -543,7 +601,7 @@ impl Set {
                 if hit {
                     *y -= 1;
                     if *y > 0 && !plank(*x, offset[*y - 1]) {
-                        loss = Some("Прыжок в воду");
+                        loss = Some(Note::new("Прыжок в воду", "You fell in the water"));
                     } else {
                         self.points += 1;
                     }
@@ -563,11 +621,11 @@ impl Set {
                 } else if tick {
                     *left -= 1;
                     if *left == 0 {
-                        loss = Some("Время ответа истекло");
+                        loss = Some(Note::new("Время ответа истекло", "Time is up"));
                     }
                 } else if let Some(d) = direction(a) {
                     if d != seq[*entered] {
-                        loss = Some("Сигнал перепутан");
+                        loss = Some(Note::new("Сигнал перепутан", "Wrong signal"));
                     } else {
                         *entered += 1;
                         if *entered == seq.len() {
@@ -586,16 +644,23 @@ impl Set {
             Game::Mole { .. } | Game::Gifts { .. } | Game::Beat { .. }
         ) && self.misses >= 3
         {
-            loss = Some("Три промаха");
+            loss = Some(Note::new("Три промаха", "Three misses"));
         }
         if let Some(msg) = loss {
-            self.end = Some(format!("{msg}. Игра окончена."));
+            self.end = Some(Note::new(
+                format!("{}. Игра окончена.", msg.ru),
+                format!("{}. Game over.", msg.en),
+            ));
         } else if self.points >= self.goal() {
             self.end = Some(match &self.game {
                 Game::Light { sum, .. } => {
-                    format!("Пять стартов! Среднее время ≈ {} мс.", sum * 100 / 5)
+                    note!(
+                        "Пять стартов! Среднее время ≈ {} мс.",
+                        "Five starts! Average time ≈ {} ms.",
+                        sum * 100 / 5
+                    )
                 }
-                _ => "Победа! Задание выполнено.".into(),
+                _ => Note::new("Победа! Задание выполнено.", "You win! Mission complete."),
             });
         }
     }
@@ -627,7 +692,8 @@ impl Set {
         let mut cells = vec![super::core::Cell::default(); w * h];
         let mut put = |i: usize, t: &str, c: Tone| cells[i] = super::core::Cell::new(t, c);
         let mut buttons: &[&str] = &["←", "→"];
-        let lives = || format!("Осталось жизней: {}", 3 - self.misses);
+        let mut single = None;
+        let lives = || tr_format!("Осталось жизней: {}", "Lives left: {}", 3 - self.misses);
         let status = match &self.game {
             Game::Snake { body, food, .. } => {
                 buttons = &ARROWS;
@@ -636,10 +702,10 @@ impl Set {
                 }
                 put(body[0], "◆", Accent);
                 put(*food, "●", Good);
-                "Яблоко отмечено зелёным.".into()
+                tr("Яблоко отмечено зелёным.", "The apple is green.").into()
             }
             Game::Run { barrier, jump } => {
-                buttons = &["Прыжок"];
+                single = Some(tr("Прыжок", "Jump"));
                 let y = match jump {
                     0 => 2,
                     1 | 5 => 1,
@@ -651,9 +717,9 @@ impl Set {
                 put(18 + *barrier, "▲", Bad);
                 put(y * 9 + 1, "●", Accent);
                 if *jump > 0 {
-                    "В воздухе"
+                    tr("В воздухе", "In the air")
                 } else {
-                    "Прыжок готов"
+                    tr("Прыжок готов", "Ready to jump")
                 }
                 .into()
             }
@@ -666,7 +732,7 @@ impl Set {
                     }
                 }
                 put(25 + *lane, "↑", Accent);
-                format!("Полоса {} из 5", lane + 1)
+                tr_format!("Полоса {} из 5", "Lane {} of 5", lane + 1)
             }
             Game::Bounce {
                 bat, x, y, bricks, ..
@@ -680,7 +746,7 @@ impl Set {
                     put(54 + i, "━", Blue);
                 }
                 put(9 * y + x, "●", Accent);
-                format!("Блоков осталось: {}", 9 - self.points)
+                tr_format!("Блоков осталось: {}", "Blocks left: {}", 9 - self.points)
             }
             Game::Gifts { basket, x, y, rock } => {
                 if *rock {
@@ -696,11 +762,11 @@ impl Set {
                 for i in 0..16 {
                     put(i, "", Muted);
                 }
-                put(*hole, "К", Accent);
+                put(*hole, tr("К", "M"), Accent);
                 lives()
             }
             Game::Light { wait, elapsed, .. } => {
-                buttons = &["Старт!"];
+                single = Some(tr("Старт!", "Go!"));
                 for i in 0..3 {
                     put(i, "○", Muted);
                 }
@@ -710,31 +776,33 @@ impl Set {
                     } else {
                         put(1, "●", Accent);
                     }
-                    "Ждите зелёного…".into()
+                    tr("Ждите зелёного…", "Wait for green…").into()
                 } else {
                     put(2, "●", Good);
-                    format!("Жмите!  {:.1} с", *elapsed as f32 / 10.)
+                    tr_format!("Жмите!  {:.1} с", "Go!  {:.1} s", *elapsed as f32 / 10.)
                 }
             }
             Game::Mark { x, goal, .. } => {
-                buttons = &["Стоп"];
+                single = Some(tr("Стоп", "Stop"));
                 put(*goal, "◇", Good);
                 put(*x, "◆", if x == goal { Good } else { Accent });
-                format!(
+                tr_format!(
                     "Цель {} / Попыток осталось: {}",
+                    "Target {} / Attempts left: {}",
                     goal + 1,
                     9 - self.points - self.misses
                 )
             }
             Game::Bow { x, arrow, .. } => {
-                buttons = &["Выстрел"];
+                single = Some(tr("Выстрел", "Shoot"));
                 put(*x, "●", Good);
                 put(58, "▲", Accent);
                 if let Some(y) = arrow {
                     put(9 * y + 4, "↑", Blue);
                 }
-                format!(
+                tr_format!(
                     "Стрел осталось: {}",
+                    "Arrows left: {}",
                     12 - self.points - self.misses - usize::from(arrow.is_some())
                 )
             }
@@ -751,7 +819,7 @@ impl Set {
                 lives()
             }
             Game::River { x, y, offset } => {
-                buttons = &["Прыжок"];
+                single = Some(tr("Прыжок", "Jump"));
                 for i in 0..9 {
                     put(i, "─", Good);
                     put(54 + i, "─", Muted);
@@ -764,7 +832,11 @@ impl Set {
                     }
                 }
                 put(y * 9 + x, "●", Accent);
-                "Стрелки на плотах показывают течение.".into()
+                tr(
+                    "Стрелки на плотах показывают течение.",
+                    "Arrows on the rafts show the current.",
+                )
+                .into()
             }
             Game::Echo {
                 seq,
@@ -781,10 +853,16 @@ impl Set {
                     if show % 7 < 5 {
                         put(seq[at], ARROWS[seq[at]], Accent);
                     }
-                    format!("Запоминайте / {} из {}", at + 1, seq.len())
+                    tr_format!(
+                        "Запоминайте / {} из {}",
+                        "Memorize / {} of {}",
+                        at + 1,
+                        seq.len()
+                    )
                 } else {
-                    format!(
+                    tr_format!(
                         "Повторите / {} из {} / {:.1} с",
+                        "Repeat / {} of {} / {:.1} s",
                         entered,
                         seq.len(),
                         *left as f32 / 10.
@@ -793,22 +871,30 @@ impl Set {
             }
         };
         let finished = self.end.is_some();
-        if !self.started {
-            buttons = &["Начать"];
+        let buttons = if !self.started {
+            vec![tr("Начать", "Start").into()]
         } else if finished {
-            buttons = &[];
-        }
+            vec![]
+        } else if let Some(label) = single {
+            vec![label.into()]
+        } else {
+            buttons.iter().map(|s| s.to_string()).collect()
+        };
         View {
-            prompt: RULES[self.index].to_owned(),
+            prompt: rules()[self.index].to_owned(),
             score: format!("{} / {}", self.points, self.goal()),
             status: if !self.started {
-                "Нажмите «Начать» или пробел.".into()
+                tr(
+                    "Нажмите «Начать» или пробел.",
+                    "Click Start or press Space.",
+                )
+                .into()
             } else {
-                self.end.clone().unwrap_or(status)
+                self.end.as_ref().map(ToString::to_string).unwrap_or(status)
             },
             cols: w,
             cells,
-            buttons: buttons.iter().map(|s| s.to_string()).collect(),
+            buttons,
             finished,
             ticking: self.started && !finished,
         }
@@ -889,7 +975,7 @@ mod tests {
     /// событий, что и у игрока. Состояние напрямую никогда не подменяется.
     #[test]
     fn play_to_win() {
-        for i in 0..12 {
+        for (i, (title, _)) in LIST.iter().enumerate() {
             let mut g = start(i);
             let mut bat_rng = Rng(7);
             for _ in 0..10000 {
@@ -1000,7 +1086,7 @@ mod tests {
                 g.act(Tick);
                 let _ = g.view();
             }
-            assert_eq!(g.points, g.goal(), "{} {:?}", LIST[i].0, g.end);
+            assert_eq!(g.points, g.goal(), "{} {:?}", title, g.end);
             assert!(g.view().finished && !g.view().ticking);
         }
     }

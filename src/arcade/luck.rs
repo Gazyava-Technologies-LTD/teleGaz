@@ -2,8 +2,9 @@
 //! случайности. Время в автомате и на рыбалке идёт только по сигналу Tick.
 //! Инструмент выбирается по номеру. Обращаться к расшифровкам игра не может.
 use super::core::*;
+use crate::i18n::{tr, tr_format};
 
-pub const LIST: [(&str, &str); 6] = [
+const LIST: [(&str, &str); 6] = [
     ("Газовый автомат", "Крутите барабаны за инструмент"),
     ("Шахтёр", "Добывайте золото в шести штольнях"),
     ("Грозовой кубик", "Донесите 28 искр за четыре рейса"),
@@ -11,6 +12,21 @@ pub const LIST: [(&str, &str); 6] = [
     ("Почтовый дирижабль", "Погрузите ровно 15 кг за три ящика"),
     ("Дракон и щит", "Отражайте огонь и копите молнии"),
 ];
+const LIST_EN: [(&str, &str); 6] = [
+    ("Gas Slots", "Spin the reels to win a tool"),
+    ("Gold Miner", "Dig for gold in six tunnels"),
+    ("Thunder Dice", "Deliver 28 sparks in four trips"),
+    ("Fishing Float", "Catch three fish with five baits"),
+    ("Mail Airship", "Load exactly 15 kg in three crates"),
+    ("Dragon and Shield", "Block fire and charge lightning"),
+];
+pub fn list() -> &'static [(&'static str, &'static str)] {
+    if crate::i18n::english() {
+        &LIST_EN
+    } else {
+        &LIST
+    }
+}
 
 const STOPS: [usize; 3] = [8, 14, 20];
 struct Machine {
@@ -109,7 +125,7 @@ enum Game {
 pub struct Set {
     game: Game,
     rng: Rng,
-    note: String,
+    note: Note,
     finished: bool,
 }
 
@@ -158,7 +174,7 @@ impl Set {
         Self {
             game,
             rng,
-            note: String::new(),
+            note: Note::default(),
             finished: false,
         }
     }
@@ -197,7 +213,10 @@ impl Set {
                         if gold == 0 {
                             if !m.helmet {
                                 self.finished = true;
-                                self.note = "Обвал! Каска уже израсходована.".into();
+                                self.note = Note::new(
+                                    "Обвал! Каска уже израсходована.",
+                                    "Cave-in! You already used your helmet.",
+                                );
                                 return;
                             }
                             m.helmet = false;
@@ -205,10 +224,16 @@ impl Set {
                         m.gold += gold;
                         if m.gold >= 14 {
                             self.finished = true;
-                            self.note = "Победа! Золота хватит на новый подъёмник.".into();
+                            self.note = Note::new(
+                                "Победа! Золота хватит на новый подъёмник.",
+                                "You win! Enough gold for a new lift.",
+                            );
                         } else if row == 5 {
                             self.finished = true;
-                            self.note = "Шахта пройдена. Для победы не хватило золота.".into();
+                            self.note = Note::new(
+                                "Шахта пройдена. Для победы не хватило золота.",
+                                "Mine cleared. Not enough gold to win.",
+                            );
                         }
                     }
                     _ => {}
@@ -225,14 +250,24 @@ impl Set {
                             }
                             d.bank += d.load;
                             self.finished = true;
-                            self.note = "Победа! Грозой зажгли весь город.".into();
+                            self.note = Note::new(
+                                "Победа! Грозой зажгли весь город.",
+                                "You win! The storm lit up the whole city.",
+                            );
                         } else {
-                            self.note = "Единица! Искры этого рейса погасли.".into();
+                            self.note = Note::new(
+                                "Единица! Искры этого рейса погасли.",
+                                "Rolled a one! You lost this trip’s sparks.",
+                            );
                         }
                     }
                     Button(1) if d.load > 0 => {
                         d.bank += d.load;
-                        self.note = format!("Доставлено искр: {}. Начните новый рейс.", d.load);
+                        self.note = note!(
+                            "Доставлено искр: {}. Начните новый рейс.",
+                            "Sparks delivered: {}. Start a new trip.",
+                            d.load
+                        );
                     }
                     _ => return,
                 }
@@ -240,7 +275,10 @@ impl Set {
                 if !self.finished {
                     if d.round == 4 {
                         self.finished = true;
-                        self.note = "Рейсы закончились. Городу не хватило искр.".into();
+                        self.note = Note::new(
+                            "Рейсы закончились. Городу не хватило искр.",
+                            "No trips left. The city still needs sparks.",
+                        );
                     } else {
                         d.round += 1;
                     }
@@ -259,30 +297,45 @@ impl Set {
                         return;
                     }
                     (Float::Bite(1), Tick) => {
-                        self.note = "Уплыла! Рыба успела съесть наживку.".into()
+                        self.note = Note::new(
+                            "Уплыла! Рыба успела съесть наживку.",
+                            "It got away with the bait!",
+                        )
                     }
                     (Float::Waiting(n) | Float::Bite(n), Tick) => {
                         *n -= 1;
                         return;
                     }
                     (Float::Waiting(_), _) if pull => {
-                        self.note = "Слишком рано! Рыба испугалась.".into()
+                        self.note = Note::new(
+                            "Слишком рано! Рыба испугалась.",
+                            "Too soon! You scared the fish away.",
+                        )
                     }
                     (Float::Bite(_), _) if pull => {
                         f.caught += 1;
-                        self.note = ["Пойман карась!", "Щука в ведре!", "Вот это окунь!"]
-                            [self.rng.roll(3)]
-                        .into();
+                        self.note = [
+                            Note::new("Пойман карась!", "You caught a carp!"),
+                            Note::new("Щука в ведре!", "A pike in the bucket!"),
+                            Note::new("Вот это окунь!", "What a perch!"),
+                        ][self.rng.roll(3)]
+                        .clone();
                     }
                     _ => return,
                 }
                 f.tries += 1;
                 f.stage = Float::Ready;
                 if f.caught == 3 {
-                    self.note = "Победа! Три рыбы к ужину.".into();
+                    self.note = Note::new(
+                        "Победа! Три рыбы к ужину.",
+                        "You win! Three fish for dinner.",
+                    );
                     self.finished = true;
                 } else if f.tries == 5 {
-                    self.note = "Наживка кончилась. Сегодня на ужин каша.".into();
+                    self.note = Note::new(
+                        "Наживка кончилась. Сегодня на ужин каша.",
+                        "Out of bait. It’s porridge for dinner.",
+                    );
                     self.finished = true;
                 }
             }
@@ -296,7 +349,10 @@ impl Set {
                 if c.loaded.len() == 3 && c.weight() == 15 {
                     if c.trip == 3 {
                         self.finished = true;
-                        self.note = "Победа! Все три дирижабля в воздухе.".into();
+                        self.note = Note::new(
+                            "Победа! Все три дирижабля в воздухе.",
+                            "You win! All three airships are airborne.",
+                        );
                     } else {
                         *c = Cargo::new(&mut self.rng, c.trip + 1);
                     }
@@ -320,7 +376,10 @@ impl Set {
                 d.foe = d.foe.saturating_sub(damage);
                 if d.foe == 0 {
                     self.finished = true;
-                    self.note = "Победа! Дракон уступил вам мост.".into();
+                    self.note = Note::new(
+                        "Победа! Дракон уступил вам мост.",
+                        "You win! The dragon yielded the bridge.",
+                    );
                     return;
                 }
                 if damage > 0 {
@@ -328,7 +387,10 @@ impl Set {
                 }
                 if d.life == 0 {
                     self.finished = true;
-                    self.note = "Дракон удержал мост. Прикрывайтесь щитом от огня.".into();
+                    self.note = Note::new(
+                        "Дракон удержал мост. Прикрывайтесь щитом от огня.",
+                        "The dragon kept the bridge. Block fire with your shield.",
+                    );
                 } else {
                     // После сильного выдоха противник один ход отдыхает.
                     d.blow = if d.blow == 6 {
@@ -366,24 +428,35 @@ impl Set {
                         v.cells.push(Cell::new((n + row + 7) % 8 + 1, tone));
                     }
                 }
-                v.score = format!("Вращений: {}", m.spins);
+                v.score = tr_format!("Вращений: {}", "Spins: {}", m.spins);
                 v.status = if v.ticking {
-                    "Барабаны вращаются…".into()
+                    tr("Барабаны вращаются…", "Reels spinning…").into()
                 } else if let Some(i) = self.prize() {
-                    format!("Выпал инструмент №{}. Можно крутить ещё.", i + 1)
+                    tr_format!(
+                        "Выпал инструмент №{}. Можно крутить ещё.",
+                        "You won tool #{}. Spin again if you like.",
+                        i + 1
+                    )
                 } else {
-                    "Нажмите кнопку или пробел, чтобы начать.".into()
+                    tr(
+                        "Нажмите кнопку или пробел, чтобы начать.",
+                        "Click the button or press Space to start.",
+                    )
+                    .into()
                 };
                 if !v.ticking {
                     button(if m.spins == 0 {
-                        "Крутить"
+                        tr("Крутить", "Spin")
                     } else {
-                        "Ещё раз"
+                        tr("Ещё раз", "Spin again")
                     });
                 }
                 (
                     3,
-                    "Три барабана выбирают инструмент для текста. Номер приза в середине правого столбца.",
+                    tr(
+                        "Три барабана выбирают инструмент для текста. Номер приза в середине правого столбца.",
+                        "Three reels pick a text tool. The prize number is in the middle of the right column.",
+                    ),
                 )
             }
             Game::Mine(m) => {
@@ -406,46 +479,73 @@ impl Set {
                         Cell::new(amount, Blue)
                     });
                 }
-                v.score = format!("Золото {}/14 / Сканов {}", m.gold, m.scans);
+                v.score = tr_format!(
+                    "Золото {}/14 / Сканов {}",
+                    "Gold {}/14 / Scans {}",
+                    m.gold,
+                    m.scans
+                );
                 v.status = if m.helmet {
-                    "Каска спасёт от одного обвала. Сканер покажет всю строку."
+                    tr(
+                        "Каска спасёт от одного обвала. Сканер покажет всю строку.",
+                        "Your helmet stops one cave-in. The scanner reveals an entire row.",
+                    )
                 } else {
-                    "Каска разбита. Следующий обвал завершит игру!"
+                    tr(
+                        "Каска разбита. Следующий обвал завершит игру!",
+                        "Helmet broken. The next cave-in ends the game!",
+                    )
                 }
                 .into();
                 if m.scans > 0 && !m.checked {
-                    button("Сканер");
+                    button(tr("Сканер", "Scan"));
                 }
                 (
                     4,
-                    "Добудьте 14 самородков. Один ход на строку. Под «?» скрыты 4 самородка или обвал.",
+                    tr(
+                        "Добудьте 14 самородков. Один ход на строку. Под «?» скрыты 4 самородка или обвал.",
+                        "Collect 14 nuggets. Pick once per row. Each ? hides 4 nuggets or a cave-in.",
+                    ),
                 )
             }
             Game::Dice(d) => {
-                v.score = format!("Доставлено {}/28 / Рейс {}/4", d.bank, d.round);
+                v.score = tr_format!(
+                    "Доставлено {}/28 / Рейс {}/4",
+                    "Delivered {}/28 / Trip {}/4",
+                    d.bank,
+                    d.round
+                );
                 v.cells.push(if d.last == 0 {
                     Cell::new("?", Plain)
                 } else {
                     Cell::new(d.last, if d.last == 1 { Bad } else { Accent })
                 });
                 v.status = if d.load != 0 {
-                    format!(
+                    tr_format!(
                         "На борту {} искр. До цели ещё {}.",
+                        "Sparks on board: {}. Still needed: {}.",
                         d.load,
                         28 - d.bank - d.load
                     )
                 } else if self.note.is_empty() {
-                    "Бросьте кубик. Довезите 28 искр за четыре рейса.".into()
+                    tr(
+                        "Бросьте кубик. Довезите 28 искр за четыре рейса.",
+                        "Roll the die. Deliver 28 sparks in four trips.",
+                    )
+                    .into()
                 } else {
-                    self.note.clone()
+                    self.note.to_string()
                 };
-                button("Бросить");
+                button(tr("Бросить", "Roll"));
                 if d.load > 0 {
-                    button("Доставить");
+                    button(tr("Доставить", "Deliver"));
                 }
                 (
                     1,
-                    "Соберите 28 искр. Единица сжигает груз рейса. Доставка сохраняет искры и завершает рейс.",
+                    tr(
+                        "Соберите 28 искр. Единица сжигает груз рейса. Доставка сохраняет искры и завершает рейс.",
+                        "Collect 28 sparks. A one burns this trip’s cargo. Deliver to save sparks and end the trip.",
+                    ),
                 )
             }
             Game::Fish(f) => {
@@ -465,24 +565,32 @@ impl Set {
                         Cell::new("~", Muted)
                     });
                 }
-                v.score = format!("Рыба {}/3 / Наживка {}", f.caught, 5 - f.tries);
+                v.score = tr_format!(
+                    "Рыба {}/3 / Наживка {}",
+                    "Fish {}/3 / Bait {}",
+                    f.caught,
+                    5 - f.tries
+                );
                 v.status = if bite {
-                    "Клюёт! Подсекайте!".into()
+                    tr("Клюёт! Подсекайте!", "A bite! Reel it in!").into()
                 } else if waiting {
-                    "Тише… Ждите поклёвки.".into()
+                    tr("Тише… Ждите поклёвки.", "Quiet… Wait for a bite.").into()
                 } else if self.note.is_empty() {
-                    "Можно забрасывать.".into()
+                    tr("Можно забрасывать.", "Ready to cast.").into()
                 } else {
-                    self.note.clone()
+                    self.note.to_string()
                 };
                 button(if v.ticking {
-                    "Подсечь"
+                    tr("Подсечь", "Reel in")
                 } else {
-                    "Забросить"
+                    tr("Забросить", "Cast")
                 });
                 (
                     5,
-                    "Поймайте три рыбы. Забросьте леску и нажмите пробел или кнопку, когда появится «!».",
+                    tr(
+                        "Поймайте три рыбы. Забросьте леску и нажмите пробел или кнопку, когда появится «!».",
+                        "Catch three fish. Cast your line and press Space or click the button when “!” appears.",
+                    ),
                 )
             }
             Game::Cargo(c) => {
@@ -492,27 +600,62 @@ impl Set {
                         if c.loaded.contains(&i) { Good } else { Plain },
                     ));
                 }
-                v.score = format!("Рейс {}/3 / Вес {}/15 кг", c.trip, c.weight());
+                v.score = tr_format!(
+                    "Рейс {}/3 / Вес {}/15 кг",
+                    "Trip {}/3 / Load {}/15 kg",
+                    c.trip,
+                    c.weight()
+                );
                 v.status = if c.loaded.len() < 3 {
-                    "Берите ящики по одному. Повторный щелчок снимает груз."
+                    tr(
+                        "Берите ящики по одному. Повторный щелчок снимает груз.",
+                        "Choose one crate at a time. Click again to unload it.",
+                    )
                 } else if c.weight() < 15 {
-                    "Слишком легко! Замените один из ящиков."
+                    tr(
+                        "Слишком легко! Замените один из ящиков.",
+                        "Too light! Swap a crate.",
+                    )
                 } else {
-                    "Перегруз! Снимите ящик и возьмите другой."
+                    tr(
+                        "Перегруз! Снимите ящик и возьмите другой.",
+                        "Overloaded! Remove a crate and choose another.",
+                    )
                 }
                 .into();
                 (
                     4,
-                    "Отправьте три дирижабля. Для взлёта каждому нужны ровно три ящика общим весом 15 кг.",
+                    tr(
+                        "Отправьте три дирижабля. Для взлёта каждому нужны ровно три ящика общим весом 15 кг.",
+                        "Launch three airships. Each needs exactly three crates weighing a total of 15 kg.",
+                    ),
                 )
             }
             Game::Dragon(d) => {
-                v.score = format!("Вы {} / Дракон {} / Заряд {}/2", d.life, d.foe, d.mana);
+                v.score = tr_format!(
+                    "Вы {} / Дракон {} / Заряд {}/2",
+                    "You {} / Dragon {} / Charge {}/2",
+                    d.life,
+                    d.foe,
+                    d.mana
+                );
                 v.status = match d.blow {
-                    0 => "Дракон отдыхает. Ответного удара не будет.",
-                    1 => "Следует взмах крыла. Урон 1.",
-                    3 => "Следует удар хвостом. Урон 3.",
-                    _ => "Дракон выдыхает пламя! Урон 6. Затем он отдохнёт.",
+                    0 => tr(
+                        "Дракон отдыхает. Ответного удара не будет.",
+                        "The dragon rests. No counterattack.",
+                    ),
+                    1 => tr(
+                        "Следует взмах крыла. Урон 1.",
+                        "Wing strike next. 1 damage.",
+                    ),
+                    3 => tr(
+                        "Следует удар хвостом. Урон 3.",
+                        "Tail strike next. 3 damage.",
+                    ),
+                    _ => tr(
+                        "Дракон выдыхает пламя! Урон 6. Затем он отдохнёт.",
+                        "The dragon breathes fire! 6 damage. It rests next.",
+                    ),
                 }
                 .into();
                 for i in 0..2 {
@@ -522,21 +665,24 @@ impl Set {
                         Cell::new("○", Muted)
                     });
                 }
-                button("Меч −4");
-                button("Щит +1");
+                button(tr("Меч −4", "Sword −4"));
+                button(tr("Щит +1", "Shield +1"));
                 if d.mana == 2 {
-                    button("Молния −10");
+                    button(tr("Молния −10", "Bolt −10"));
                 }
                 (
                     2,
-                    "Победите дракона. Щит блокирует его удар и даёт заряд. Два заряда открывают молнию.",
+                    tr(
+                        "Победите дракона. Щит блокирует его удар и даёт заряд. Два заряда открывают молнию.",
+                        "Defeat the dragon. Your shield blocks attacks and adds a charge. Two charges unlock lightning.",
+                    ),
                 )
             }
         };
         v.cols = cols;
         v.prompt = prompt.into();
         if self.finished {
-            v.status = self.note.clone();
+            v.status = self.note.to_string();
             v.buttons.clear();
             v.ticking = false;
         }

@@ -6,6 +6,7 @@ use crate::arcade::{
     core::{Action, Tone},
     prizes,
 };
+use crate::i18n::{tr, tr_format};
 pub(super) const PAD: &str = "M5 4H11Q13 4 14 8L15 12Q15 15 12 13L10 11H6L4 13Q1 15 1 12L2 8Q3 4 5 4ZM4 8H7M5.5 6.5V9.5M10 8V8.6M12 7V7.6";
 const DICE: &str = "M2 2H14V14H2ZM5 5V5.3M8 8V8.3M11 11V11.3";
 const BACK: &str = "M7 3L2 8L7 13M2 8H14";
@@ -29,7 +30,31 @@ pub(super) enum PlayCmd {
     CopyTool,
 }
 use PlayCmd::*;
+/// Пустой результат возможен, когда в исходной записи только короткие слова.
+/// Сам результат остаётся пустым, подпись зависит от текущего языка.
+fn prize_output(value: &str) -> &str {
+    if value.is_empty() {
+        tr(
+            "Для этого инструмента нужен текст с длинными словами.",
+            "This tool needs text with longer words.",
+        )
+    } else {
+        value
+    }
+}
+
 impl Studio {
+    pub(super) fn refresh_arcade_language(&mut self, cx: &mut Context<Self>) {
+        self.arcade.refresh_language();
+        // В деморежиме меняется пример. Из результатов по записи только
+        // оценка времени содержит подписи приложения («слов/мин» или «wpm»).
+        if let Some((i, _, demo)) = self.preview
+            && (demo || i == prizes::SPEAKING_TIME)
+        {
+            self.game_cmd(Tool(i), cx);
+        }
+    }
+
     /// Периодическое обновление не живёт в фоне, если вкладка закрыта,
     /// открыт поиск или текущей игре достаточно ходов мышью.
     fn should_tick(&self) -> bool {
@@ -82,20 +107,21 @@ impl Studio {
                 let text = self.editor.read(cx).text();
                 let demo = text.trim().is_empty();
                 let source = if demo {
-                    "Раз, два, три, проверка связи! Голос голос в эфире. Мы поймали сигнал, теперь ловим удачу."
+                    tr(
+                        "Раз, два, три, проверка связи! Голос голос в эфире. Мы поймали сигнал, теперь ловим удачу.",
+                        "One, two, three, sound check! Voice voice on the air. We caught a signal, now let’s get lucky.",
+                    )
                 } else {
                     text
                 };
-                let mut value = prizes::apply(i, source);
-                if value.is_empty() {
-                    value = "Для этого инструмента нужен текст с длинными словами.".into()
-                }
-                self.preview = Some((i, value, demo));
+                self.preview = Some((i, prizes::apply(i, source), demo));
             }
             CopyTool => {
                 if let Some((_, output, _)) = &self.preview {
-                    cx.write_to_clipboard(ClipboardItem::new_string(output.clone()));
-                    self.status = "Результат скопирован".into()
+                    cx.write_to_clipboard(ClipboardItem::new_string(
+                        prize_output(output).to_owned(),
+                    ));
+                    self.status = tr("Результат скопирован", "Result copied").into()
                 }
             }
             Dismiss => {}
@@ -182,6 +208,27 @@ impl Studio {
                 .child(dim(summary.to_owned()).truncate()),
         )
     }
+
+    fn soda_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = self.colors();
+        self.button(
+            "arcade-soda",
+            Cmd::Soda,
+            tr("Газировка 3D / Ctrl+Shift+G", "Soda 3D / Ctrl+Shift+G"),
+            cx,
+        )
+        .px(px(8.))
+        .h(px(32.))
+        .rounded(px(4.))
+        .text_size(px(13.))
+        .text_color(rgb(t.accent))
+        .bg(rgb(t.tint(12)))
+        .border_1()
+        .border_color(rgb(t.tint(44)))
+        .child(icon(crate::soda::CUP, t.accent, 16.))
+        .child(tr("Газировка 3D", "Soda 3D"))
+    }
+
     fn catalog_games(&self, width: f32, cx: &mut Context<Self>) -> Div {
         let t = self.colors();
         let a = &self.arcade;
@@ -190,11 +237,12 @@ impl Studio {
             .w_full()
             .border_b_1()
             .border_color(rgb(t.line));
-        for (i, label) in arcade::GROUPS
+        for (i, label) in arcade::groups()
             .iter()
             .map(|(name, _)| name.to_string())
-            .chain(std::iter::once(format!(
+            .chain(std::iter::once(tr_format!(
                 "Призы  {}/8",
+                "Prizes  {}/8",
                 a.tools.iter().filter(|x| **x).count()
             )))
             .enumerate()
@@ -211,15 +259,27 @@ impl Studio {
             )
         }
         let mut list = col().gap(px(9.)).py(px(14.)).flex_shrink_0();
-        let tools = a.group == arcade::GROUPS.len();
+        let tools = a.group == arcade::groups().len();
         let indices: Vec<_> = if tools {
             (0..8).filter(|&i| a.tools[i]).collect()
         } else {
-            arcade::GROUPS[a.group].1.clone().collect()
+            arcade::groups()[a.group].1.clone().collect()
         };
         if tools {
-            list=list.child(div().text_color(rgb(MUTE)).child("Инструменты остаются до выхода. Каждый работает с копией текста и открывается только по нажатию."))
-                .child(row(48.).child(self.action("spin",Cmd::Game(Start(0)),"В газовый автомат",DICE,"",cx)));
+            let hint = tr(
+                "Инструменты остаются до выхода. Каждый работает с копией текста и открывается только по нажатию.",
+                "Tools stay unlocked until you quit. Click a tool to use it on a copy of the text.",
+            );
+            list = list
+                .child(div().text_color(rgb(MUTE)).child(hint))
+                .child(row(48.).child(self.action(
+                    "spin",
+                    Cmd::Game(Start(0)),
+                    tr("В газовый автомат", "Open Gas Slots"),
+                    DICE,
+                    "",
+                    cx,
+                )));
         }
         let count = if width >= 1100. {
             4
@@ -232,7 +292,7 @@ impl Studio {
             let mut line = row(84.).gap(px(9.)).w_full();
             for &i in chunk {
                 let (title, subtitle) = if tools {
-                    prizes::LIST[i]
+                    prizes::list()[i]
                 } else {
                     arcade::title(i)
                 };
@@ -251,13 +311,26 @@ impl Studio {
                     .gap(px(11.))
                     .child(icon(PAD, t.accent, 26.))
                     .child(
-                        plain("Аркада")
+                        plain(tr("Аркада", "Arcade"))
                             .text_size(px(22.))
                             .font_weight(FontWeight::SEMIBOLD),
                     )
-                    .child(mono(format!("{} игры", arcade::COUNT), 13.).text_color(rgb(t.accent)))
+                    .when(width >= 640., |d| {
+                        d.child(
+                            mono(tr_format!("{} игры", "{} games", arcade::COUNT), 13.)
+                                .text_color(rgb(t.accent)),
+                        )
+                    })
                     .child(space())
-                    .child(self.action("random", Cmd::Game(Shuffle), "Мне повезёт", DICE, "", cx)),
+                    .child(self.soda_button(cx))
+                    .child(self.action(
+                        "random",
+                        Cmd::Game(Shuffle),
+                        tr("Мне повезёт", "Surprise me"),
+                        DICE,
+                        "",
+                        cx,
+                    )),
             )
             .child(tabs)
             .child(
@@ -282,12 +355,17 @@ impl Studio {
                     row(40.)
                         .gap(px(10.))
                         .child(
-                            self.button("back-tool", Cmd::Game(Dismiss), "Вернуться", cx)
-                                .px(px(6.))
-                                .child(icon(BACK, t.accent, 16.)),
+                            self.button(
+                                "back-tool",
+                                Cmd::Game(Dismiss),
+                                tr("Вернуться", "Back"),
+                                cx,
+                            )
+                            .px(px(6.))
+                            .child(icon(BACK, t.accent, 16.)),
                         )
                         .child(
-                            plain(prizes::LIST[*i].0)
+                            plain(prizes::list()[*i].0)
                                 .text_size(px(19.))
                                 .font_weight(FontWeight::SEMIBOLD),
                         )
@@ -295,16 +373,22 @@ impl Studio {
                         .child(self.action(
                             "copy-tool",
                             Cmd::Game(CopyTool),
-                            "Скопировать",
+                            tr("Скопировать", "Copy"),
                             COPY,
                             "",
                             cx,
                         )),
                 )
                 .child(dim(if *demo {
-                    "Показан пример. Для своего текста сначала откройте запись."
+                    tr(
+                        "Показан пример. Для своего текста сначала откройте запись.",
+                        "This is a sample. Open a recording first to use your own text.",
+                    )
                 } else {
-                    "Предпросмотр. Исходная расшифровка сохранена без изменений."
+                    tr(
+                        "Предпросмотр. Исходная расшифровка сохранена без изменений.",
+                        "Preview. Your original transcript is unchanged.",
+                    )
                 }))
                 .child(
                     div()
@@ -317,61 +401,83 @@ impl Studio {
                         .rounded(px(8.))
                         .text_size(px(16.))
                         .line_height(px(25.))
-                        .child(output.clone()),
+                        .child(prize_output(output).to_owned()),
                 );
         }
         let Some(i) = a.index else {
             return self.catalog_games(width, cx);
         };
         let frame = &a.frame;
+        // В узком окне оставляем стрелки с подсказками и полное название новой игры.
+        let wide = width >= 760.;
         let header = row(49.)
-            .gap(px(9.))
+            .gap(px(if wide { 9. } else { 5. }))
             .border_b_1()
             .border_color(rgb(t.line))
             .child(
                 self.button(
                     "exit-round",
                     Cmd::Game(Home(a.group)),
-                    "Завершить партию / Esc",
+                    tr("Завершить партию / Esc", "End game / Esc"),
                     cx,
                 )
                 .px(px(7.))
                 .child(icon(BACK, t.accent, 14.))
-                .child("Игры"),
+                .when(wide, |d| d.child(tr("Игры", "Games"))),
             )
             .child(
                 plain(arcade::title(i).0)
+                    .min_w_0()
+                    .truncate()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(17.)),
             )
             .child(space())
+            .child(self.soda_button(cx))
             .when(!frame.finished, |d| {
                 d.child(
-                    self.button("pause", Cmd::Game(Pause), "Пауза / P", cx)
+                    self.button("pause", Cmd::Game(Pause), tr("Пауза / P", "Pause / P"), cx)
                         .px(px(8.))
                         .child(if a.paused {
-                            "Продолжить"
+                            tr("Продолжить", "Resume")
                         } else {
-                            "Пауза"
+                            tr("Пауза", "Pause")
                         }),
                 )
             })
             .child(
-                self.button("retry", Cmd::Game(Start(i)), "Новая партия", cx)
-                    .px(px(7.))
-                    .child(icon(LOOP, t.accent, 14.))
-                    .child("Заново"),
+                self.button(
+                    "retry",
+                    Cmd::Game(Start(i)),
+                    tr("Новая партия", "New game"),
+                    cx,
+                )
+                .px(px(7.))
+                .child(icon(LOOP, t.accent, 14.))
+                .when(wide, |d| d.child(tr("Заново", "Restart"))),
             )
             .child(
-                self.button("next", Cmd::Game(Shuffle), "Случайная игра", cx)
-                    .w(px(30.))
-                    .child(icon(DICE, t.accent, 17.)),
+                self.button(
+                    "next",
+                    Cmd::Game(Shuffle),
+                    tr("Случайная игра", "Random game"),
+                    cx,
+                )
+                .w(px(30.))
+                .child(icon(DICE, t.accent, 17.)),
             );
         let mut body = col().flex_shrink_0().py(px(10.)).gap(px(9.)).items_center();
         if a.paused {
             body = body
-                .child(row(120.).child(plain("Пауза").text_size(px(26.))))
-                .child(self.action("resume", Cmd::Game(Pause), "Продолжить", PLAY, "P", cx));
+                .child(row(120.).child(plain(tr("Пауза", "Pause")).text_size(px(26.))))
+                .child(self.action(
+                    "resume",
+                    Cmd::Game(Pause),
+                    tr("Продолжить", "Resume"),
+                    PLAY,
+                    "P",
+                    cx,
+                ));
         } else {
             body = body.child(
                 div()
@@ -469,11 +575,11 @@ impl Studio {
                     row(42.)
                         .gap(px(10.))
                         .child(icon(GIFT, GREEN, 19.))
-                        .child(plain(prizes::LIST[prize].0).text_color(rgb(GREEN)))
+                        .child(plain(prizes::list()[prize].0).text_color(rgb(GREEN)))
                         .child(self.action(
                             "prize",
                             Cmd::Game(Tool(prize)),
-                            "Открыть приз",
+                            tr("Открыть приз", "Open prize"),
                             PLAY,
                             "",
                             cx,
@@ -484,7 +590,7 @@ impl Studio {
                 body = body.child(self.action(
                     "again",
                     Cmd::Game(Start(i)),
-                    "Ещё партия",
+                    tr("Ещё партия", "Play again"),
                     LOOP,
                     "Enter",
                     cx,
@@ -514,7 +620,10 @@ impl Studio {
                             .text_color(rgb(t.accent)),
                     )
                     .child(space())
-                    .child(dim("1–5   Кнопки     P   Пауза     Esc   Игры")),
+                    .child(dim(tr(
+                        "1–5   Кнопки     P   Пауза     Esc   Игры",
+                        "1–5   Buttons     P   Pause     Esc   Games",
+                    ))),
             )
     }
 }

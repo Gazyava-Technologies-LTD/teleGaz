@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { decodeAudio } from './audio'
 import { importModels, loadModels } from './models'
+import { problemOf, type Problem } from './errors.ts'
 import type { Reply } from './asr.worker'
 
 export type Language = 'ru' | 'en' | 'uk'
@@ -11,11 +12,10 @@ export type Clip = {
   state: 'waiting' | 'running' | 'done' | 'failed'
   progress: number
   text: string
-  error?: string
+  error?: Problem
 }
 let nextId = 0
 type Model = 'idle' | 'loading' | 'ready'
-const message = (e: unknown) => e instanceof Error ? e.message : 'Не удалось прочитать данные.'
 
 // В памяти храним ссылки на File. Декодируем по одному файлу, а память
 // с результатом декодирования отдаём Worker без дополнительной копии.
@@ -23,7 +23,7 @@ export function useQueue() {
   const [clips, setClips] = useState<Clip[]>([])
   const [model, setModel] = useState<Model>('idle')
   const [progress, setProgress] = useState(0)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<Problem>()
   const [paused, setPaused] = useState(false)
   const worker = useRef<Worker | null>(null)
   const loading = useRef<AbortController | null>(null)
@@ -33,7 +33,7 @@ export function useQueue() {
     setClips(list => list.map(clip => clip.id === id ? { ...clip, ...change } : clip))
   }
 
-  function reset(reason = '') {
+  function reset(reason?: Problem) {
     loading.current?.abort()
     loading.current = null
     worker.current?.terminate()
@@ -58,14 +58,16 @@ export function useQueue() {
       setProgress(1)
       const current = new Worker(new URL('./asr.worker.ts', import.meta.url), { type: 'module' })
       worker.current = current
-      current.onerror = () => reset('Движок остановился. Откройте модель заново.')
+      current.onerror = () => {
+        if (worker.current === current) reset({ code: 'engineStopped' })
+      }
       current.onmessage = ({ data }: MessageEvent<Reply>) => {
         if (worker.current !== current) return
         if (data.type === 'ready') {
           loading.current = null
           setModel('ready')
         } else if (data.type === 'error' && !data.id) {
-          reset(data.message)
+          reset(data.problem)
         } else if (data.id && data.id === busy.current) {
           if (data.type === 'progress') {
             update(data.id, { progress: data.progress })
@@ -75,15 +77,15 @@ export function useQueue() {
             busy.current = null
             if (data.type === 'done') update(data.id, { state: 'done', text: data.text, progress: 1 })
             else {
-              update(data.id, { state: 'failed', error: data.message })
-              if (data.fatal) reset('Нужно заново открыть модель.')
+              update(data.id, { state: 'failed', error: data.problem })
+              if (data.fatal) reset({ code: 'reload' })
             }
           }
         }
       }
       current.postMessage({ type: 'load', ...weights }, [weights.asr, weights.vad, weights.para])
     } catch (e) {
-      if (!request.signal.aborted) reset(message(e))
+      if (!request.signal.aborted) reset(problemOf(e, 'readModel'))
     }
   }
 
@@ -102,7 +104,7 @@ export function useQueue() {
     }).catch(e => {
       if (current !== worker.current || busy.current !== id) return
       busy.current = null
-      update(id, { state: 'failed', error: message(e) })
+      update(id, { state: 'failed', error: problemOf(e, 'decode') })
     })
   }, [model, clips, paused])
 

@@ -1,3 +1,4 @@
+import { UserError } from './errors.ts'
 import { strToU8, zipSync } from 'fflate'
 
 const sampleRate = 16_000
@@ -33,23 +34,23 @@ function readMonoWav(bytes: ArrayBuffer): Float32Array | undefined {
 // относится к рендерингу самого контекста, а декодируется вся запись.
 // OfflineAudioContext не открывает микрофон и не выводит звук на устройство.
 export async function decodeAudio(file: File): Promise<Float32Array> {
-  if (!file.size) throw new Error('В файле нет звука.')
+  if (!file.size) throw new UserError('emptyFile')
   const bytes = await file.arrayBuffer()
   const exact = readMonoWav(bytes)
   if (exact) return exact
   if (typeof OfflineAudioContext === 'undefined') {
-    throw new Error('Этот браузер не поддерживает декодирование через Web Audio.')
+    throw new UserError('noWebAudio')
   }
   const context = new OfflineAudioContext(1, 1, sampleRate)
   let audio: AudioBuffer
   try {
     audio = await context.decodeAudioData(bytes)
   } catch {
-    throw new Error('Не удалось прочитать аудио. Проверьте файл или попробуйте WAV PCM.')
+    throw new UserError('decode')
   }
-  if (!audio.length || !audio.numberOfChannels) throw new Error('В записи нет звука.')
+  if (!audio.length || !audio.numberOfChannels) throw new UserError('noAudio')
   if (audio.sampleRate !== sampleRate) {
-    throw new Error('Не удалось преобразовать запись в 16 кГц.')
+    throw new UserError('sampleRate')
   }
 
   // Как в настольной версии, усредняем все каналы, включая правый канал
@@ -70,7 +71,7 @@ export async function decodeAudio(file: File): Promise<Float32Array> {
 // путём внутри ZIP. Для «COM1.часть.wav» проверяем имя до первой точки.
 const reserved = /^(?:CON|NUL|PRN|AUX|CONIN\$|CONOUT\$|CLOCK\$|(?:COM|LPT)[0-9¹²³])$/i
 
-function stem(name: string): string {
+function stem(name: string, fallback: string): string {
   const leaf = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
     .trim().normalize('NFC').replace(/^[a-z]:/i, '')
   const dot = leaf.lastIndexOf('.')
@@ -86,7 +87,7 @@ function stem(name: string): string {
     if (used > 220) break
     clean += char
   }
-  clean = clean.replace(/^[.\s]+|[.\s]+$/gu, '') || 'Запись'
+  clean = clean.replace(/^[.\s]+|[.\s]+$/gu, '') || fallback
   return reserved.test(clean.split('.', 1)[0].trimEnd()) ? '_' + clean : clean
 }
 
@@ -106,18 +107,18 @@ function download(name: string, blob: Blob): void {
   }
 }
 
-export function downloadText(name: string, text: string): void {
-  download(stem(name) + '.txt', new Blob([text], { type: 'text/plain;charset=utf-8' }))
+export function downloadText(name: string, text: string, fallback = 'Запись'): void {
+  download(stem(name, fallback) + '.txt', new Blob([text], { type: 'text/plain;charset=utf-8' }))
 }
 
 // Отделяем сборку архива от кнопки. Этот же код тестируется в Node без DOM.
-export function makeZip(items: { name: string; text: string }[]) {
-  if (!items.length) throw new Error('Нет расшифровок для экспорта.')
+export function makeZip(items: { name: string; text: string }[], fallback = 'Запись') {
+  if (!items.length) throw new UserError('noResults')
   const files: Record<string, Uint8Array> = Object.create(null)
   const taken = new Set<string>()
   const next = new Map<string, number>()
   for (const item of items) {
-    const base = stem(item.name)
+    const base = stem(item.name, fallback)
     const key = base.toLowerCase()
     let number = next.get(key) ?? 1
     // Если «Голос (2).mp3» уже занял второе имя, выбираем третье.
@@ -133,7 +134,7 @@ export function makeZip(items: { name: string; text: string }[]) {
   return zipSync(files, { level: 0 })
 }
 
-export function downloadZip(items: { name: string; text: string }[]): void {
-  const zip = makeZip(items)
+export function downloadZip(items: { name: string; text: string }[], fallback = 'Запись'): void {
+  const zip = makeZip(items, fallback)
   download('teleGaz.zip', new Blob([zip], { type: 'application/zip' }))
 }

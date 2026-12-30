@@ -69,3 +69,47 @@ impl Rng {
         }
     }
 }
+
+/// Итог партии и подсказки могут оставаться на экране после смены языка.
+/// Храним обе версии этих коротких сообщений. Для статического текста
+/// Cow не выделяет память, а числа в динамических сообщениях фиксируем на момент хода.
+#[derive(Clone, Debug, Default)]
+pub struct Note {
+    pub ru: std::borrow::Cow<'static, str>,
+    pub en: std::borrow::Cow<'static, str>,
+}
+
+impl Note {
+    pub fn new(
+        ru: impl Into<std::borrow::Cow<'static, str>>,
+        en: impl Into<std::borrow::Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            ru: ru.into(),
+            en: en.into(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.ru.is_empty() && self.en.is_empty()
+    }
+}
+
+impl std::fmt::Display for Note {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(crate::i18n::tr(&self.ru, &self.en))
+    }
+}
+
+/// Обе строки форматируются только для редких сообщений о результате хода.
+/// Обычные подписи кадра используют tr_format! для одного текущего языка.
+macro_rules! note {
+    ($ru:literal, $en:literal $(, $($args:tt)*)?) => {
+        Note::new(format!($ru $(, $($args)*)?), format!($en $(, $($args)*)?))
+    };
+}
+pub(super) use note;

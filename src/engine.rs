@@ -1,5 +1,6 @@
 //! Один и тот же распознаватель для окна и воспроизводимого теста.
 //! Все длительности аудио измеряем в секундах. Секундомер не включает чтение WAV.
+use crate::i18n::{tr, tr_format};
 use serde::Serialize;
 use std::{path::Path, time::Instant};
 use tinyasr::{Models, Transcription};
@@ -53,8 +54,14 @@ impl Recognizer {
     /// Общий загрузчик для дополнительных языковых пакетов с тем же VAD.
     pub fn open_file(dir: &Path, file: &str, threads: usize) -> Result<Self, String> {
         let path = dir.join(file);
-        let mut models = Models::load_file(&path, dir.join("silero_vad.onnx"))
-            .map_err(|why| format!("Ошибка загрузки {} / {}", path.display(), why))?;
+        let mut models = Models::load_file(&path, dir.join("silero_vad.onnx")).map_err(|why| {
+            tr_format!(
+                "Ошибка загрузки {} / {}",
+                "Could not load {} / {}",
+                path.display(),
+                why
+            )
+        })?;
         models.set_para_file(Some(&dir.join("tinypar.tpar")))?;
         models.set_threads(threads);
         Ok(Self { models })
@@ -74,7 +81,7 @@ impl Recognizer {
         let mut output = Transcript::default();
         for (i, samples) in pcm.chunks(32_000).enumerate() {
             if !keep_going((i * 32_000) as f32 / pcm.len() as f32) {
-                return Err("Остановлено".into());
+                return Err(tr("Остановлено", "Stopped").into());
             }
             recog.push(samples);
             for words in recog.by_ref() {

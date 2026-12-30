@@ -51,7 +51,7 @@ fn snapshot(ids: &[usize], history: &[Entry]) -> (Vec<(usize, usize)>, Vec<TextF
             let entry = entries.get(id)?;
             let text = entry.results.get(entry.chosen)?.display().to_owned();
             let file = TextFile {
-                name: entry.clip.name.clone(),
+                name: entry.clip.display_name().to_owned(),
                 text,
             };
             Some(((*id, entry.chosen), file))
@@ -82,7 +82,7 @@ impl Studio {
             .iter()
             .any(|f| !matches!(f.state, TabState::Failed(_)))
         {
-            self.status = "Нет записей для экспорта".into();
+            self.status = tr("Нет записей для экспорта", "No recordings to export").into();
             return;
         }
         let ids = self.files.iter().map(|f| f.id).collect();
@@ -98,7 +98,7 @@ impl Studio {
                 files: false,
                 directories: true,
                 multiple: false,
-                prompt: Some("Выбрать папку для TXT".into()),
+                prompt: Some(tr("Выбрать папку для TXT", "Choose a folder for TXT files").into()),
             })
         });
         cx.spawn(async move |view, cx| {
@@ -115,13 +115,22 @@ impl Studio {
                 match answer {
                     Ok(Ok(Some(path))) => {
                         s.pending_export = Some(ExportPlan { ids, path, zip });
-                        s.status = "Экспорт начнётся после обработки выбранных записей".into();
+                        s.status = tr(
+                            "Экспорт начнётся после обработки выбранных записей",
+                            "Export will start after the selected recordings are processed",
+                        )
+                        .into();
                         s.check_export(cx);
                     }
                     Ok(Err(err)) => {
-                        s.status = format!("Не удалось выбрать место сохранения. {err}")
+                        s.status = tr_format!(
+                            "Не удалось выбрать место сохранения. {err}",
+                            "Could not choose a save location. {err}"
+                        )
                     }
-                    Ok(Ok(None)) | Err(_) => s.status = "Экспорт отменён".into(),
+                    Ok(Ok(None)) | Err(_) => {
+                        s.status = tr("Экспорт отменён", "Export canceled").into()
+                    }
                 }
                 cx.notify();
             });
@@ -131,7 +140,11 @@ impl Studio {
 
     pub(super) fn cancel_export(&mut self) {
         if self.pending_export.take().is_some() {
-            self.status = "Запланированный экспорт отменён".into();
+            self.status = tr(
+                "Запланированный экспорт отменён",
+                "Scheduled export canceled",
+            )
+            .into();
         }
     }
 
@@ -152,12 +165,18 @@ impl Studio {
         let count = files.len();
         let skipped = ids.len() - count;
         if count == 0 {
-            self.status = format!("Нет готовых текстов. Пропущено записей {skipped}");
+            self.status = tr_format!(
+                "Нет готовых текстов. Пропущено записей {skipped}",
+                "No transcripts ready. Skipped: {skipped}"
+            );
             cx.notify();
             return;
         }
         self.exporting = true;
-        self.status = format!("Сохранение текстов / {count}");
+        self.status = tr_format!(
+            "Сохранение текстов / {count}",
+            "Saving transcripts / {count}"
+        );
         cx.notify();
         cx.spawn(async move |view, cx| {
             // ZIP мог появиться уже после выбора пути. Подтверждаем замену
@@ -167,9 +186,12 @@ impl Studio {
                 let confirm = view.update_in(cx, |_, w, cx| {
                     w.prompt(
                         PromptLevel::Warning,
-                        "Заменить существующий ZIP?",
+                        tr(
+                            "Заменить существующий ZIP?",
+                            "Replace the existing ZIP file?",
+                        ),
                         Some(&path.display().to_string()),
-                        &["Отмена", "Заменить"],
+                        &[tr("Отмена", "Cancel"), tr("Заменить", "Replace")],
                         cx,
                     )
                 });
@@ -180,7 +202,7 @@ impl Studio {
                 if !accepted {
                     let _ = view.update(cx, |s, cx| {
                         s.exporting = false;
-                        s.status = "Экспорт отменён".into();
+                        s.status = tr("Экспорт отменён", "Export canceled").into();
                         cx.notify();
                     });
                     return;
@@ -206,13 +228,17 @@ impl Studio {
                         s.remember(cx);
                         mark_saved(&mut s.history, keys, files);
                         let skipped = if skipped > 0 {
-                            format!(" / пропущено {skipped}")
+                            tr_format!(" / пропущено {skipped}", " / skipped {skipped}")
                         } else {
                             String::new()
                         };
-                        s.status = format!("Сохранено TXT {count}{skipped} / {}", path.display());
+                        s.status = tr_format!(
+                            "Сохранено TXT {count}{skipped} / {}",
+                            "TXT files saved: {count}{skipped} / {}",
+                            path.display()
+                        );
                     }
-                    Err(e) => s.status = format!("Ошибка экспорта / {e}"),
+                    Err(e) => s.status = tr_format!("Ошибка экспорта / {e}", "Export failed / {e}"),
                 }
                 cx.notify();
             });

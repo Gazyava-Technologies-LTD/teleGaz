@@ -3,6 +3,9 @@
 //! benchmark.exe [корневая_папка] [папка_результата]
 #[path = "../engine.rs"]
 mod engine;
+#[path = "../i18n.rs"]
+#[allow(dead_code)]
+mod i18n;
 #[path = "../metrics.rs"]
 mod metrics;
 

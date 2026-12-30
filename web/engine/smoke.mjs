@@ -40,8 +40,14 @@ async function worker() {
     return new Response(readFileSync(new URL('../public/engine/telegaz.wasm', import.meta.url)))
   }
   const source = readFileSync(new URL('../src/asr.worker.ts', import.meta.url), 'utf8')
-  const js = stripTypeScriptTypes(source).replaceAll('import.meta.env.BASE_URL', JSON.stringify(workerData.base))
-  await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
+  // data: URL не имеет каталога для относительного импорта. Преобразуем
+  // вместе с Worker тот же модуль ошибок, который Vite включает в сайт.
+  const toUrl = code => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
+  const errors = readFileSync(new URL('../src/errors.ts', import.meta.url), 'utf8')
+  const js = stripTypeScriptTypes(source)
+    .replace("'./errors.ts'", JSON.stringify(toUrl(stripTypeScriptTypes(errors))))
+    .replaceAll('import.meta.env.BASE_URL', JSON.stringify(workerData.base))
+  await import(toUrl(js))
   parentPort.on('message', data => self.onmessage({ data }))
 }
 

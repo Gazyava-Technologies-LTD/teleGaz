@@ -1,6 +1,8 @@
 //! Призы меняют копию текста только по отдельному нажатию. Лишних копий
 //! расшифровки в состоянии игры нет. Микрофон и буфер обмена не читаются.
-pub const LIST: [(&str, &str); 8] = [
+use crate::i18n::tr_format;
+pub const SPEAKING_TIME: usize = 2;
+const LIST: [(&str, &str); 8] = [
     ("Радио «Наоборот»", "Развернуть слова в каждой строке"),
     ("Режиссёр пауз", "Разбить текст на короткие реплики"),
     ("Минута славы", "Оценить длительность выступления"),
@@ -10,6 +12,24 @@ pub const LIST: [(&str, &str); 8] = [
     ("Дырявый диктант", "Спрятать каждое пятое слово"),
     ("Монтажёр", "Пронумеровать предложения"),
 ];
+const LIST_EN: [(&str, &str); 8] = [
+    ("Reverse Radio", "Reverse word order on each line"),
+    ("Pause Director", "Split text into short lines"),
+    ("Minute of Fame", "Estimate speaking time"),
+    ("Main Characters", "Find the most frequent words"),
+    ("Echo Filter", "Remove consecutive repeats"),
+    ("Karaoke", "Break text into four-word lines"),
+    ("Missing Words", "Hide every fifth word"),
+    ("Film Editor", "Number the sentences"),
+];
+pub fn list() -> &'static [(&'static str, &'static str)] {
+    if crate::i18n::english() {
+        &LIST_EN
+    } else {
+        &LIST
+    }
+}
+
 pub fn apply(i: usize, text: &str) -> String {
     let words: Vec<_> = text.split_whitespace().collect();
     let lines = || {
@@ -29,11 +49,16 @@ pub fn apply(i: usize, text: &str) -> String {
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
             .join("\n"),
-        2 => [95, 130, 165]
+        SPEAKING_TIME => [95, 130, 165]
             .iter()
             .map(|rate| {
                 let sec = (words.len() * 60).div_ceil(*rate);
-                format!("{rate} слов/мин    {:02}:{:02}", sec / 60, sec % 60)
+                tr_format!(
+                    "{rate} слов/мин    {:02}:{:02}",
+                    "{rate} wpm    {:02}:{:02}",
+                    sec / 60,
+                    sec % 60
+                )
             })
             .collect::<Vec<_>>()
             .join("\n"),

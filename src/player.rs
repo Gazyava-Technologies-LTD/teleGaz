@@ -2,6 +2,7 @@
 //! Держим Arc исходных отсчётов, поэтому переход к слову в длинной записи
 //! не требует копирования звука или повторного открытия исходного файла.
 
+use crate::i18n::{tr, tr_format};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream};
 use std::sync::Arc;
@@ -94,25 +95,45 @@ impl Player {
     /// Начинает проигрывание с позиции from в секундах от начала файла.
     pub fn play(pcm: Arc<Vec<f32>>, from: f32) -> Result<Self, String> {
         if pcm.is_empty() {
-            return Err("Для воспроизведения нужна непустая запись.".into());
+            return Err(tr(
+                "Для воспроизведения нужна непустая запись.",
+                "The recording is empty and cannot be played.",
+            )
+            .into());
         }
         if !from.is_finite() {
-            return Err("Не удалось определить позицию воспроизведения.".into());
+            return Err(tr(
+                "Не удалось определить позицию воспроизведения.",
+                "Could not determine the playback position.",
+            )
+            .into());
         }
         let start = (f64::from(from.max(0.0)) * SOURCE_HZ as f64).round() as usize;
         if start >= pcm.len() {
-            return Err("Выбрана позиция за концом записи.".into());
+            return Err(tr(
+                "Выбрана позиция за концом записи.",
+                "The selected position is past the end of the recording.",
+            )
+            .into());
         }
 
-        let device = cpal::default_host()
-            .default_output_device()
-            .ok_or("Устройство вывода звука не найдено. Проверьте динамики или наушники.")?;
-        let supported = device
-            .default_output_config()
-            .map_err(|e| format!("Не удалось получить параметры устройства вывода. {e}"))?;
+        let device = cpal::default_host().default_output_device().ok_or(tr(
+            "Устройство вывода звука не найдено. Проверьте динамики или наушники.",
+            "No audio output device found. Check your speakers or headphones.",
+        ))?;
+        let supported = device.default_output_config().map_err(|e| {
+            tr_format!(
+                "Не удалось получить параметры устройства вывода. {e}",
+                "Could not get the audio output settings. {e}"
+            )
+        })?;
         let config = supported.config();
         if config.channels == 0 || config.sample_rate.0 == 0 {
-            return Err("Устройство вывода вернуло неверные параметры звука.".into());
+            return Err(tr(
+                "Устройство вывода вернуло неверные параметры звука.",
+                "The output device returned invalid audio settings.",
+            )
+            .into());
         }
         match supported.sample_format() {
             SampleFormat::F32 => Self::open::<f32>(device, config, pcm, start),
@@ -120,8 +141,9 @@ impl Player {
             SampleFormat::U16 => Self::open::<u16>(device, config, pcm, start),
             SampleFormat::I32 => Self::open::<i32>(device, config, pcm, start),
             SampleFormat::F64 => Self::open::<f64>(device, config, pcm, start),
-            other => Err(format!(
-                "Устройство вывода использует неподдерживаемый формат {other}."
+            other => Err(tr_format!(
+                "Устройство вывода использует неподдерживаемый формат {other}.",
+                "The output device uses an unsupported format ({other})."
             )),
         }
     }
@@ -172,14 +194,28 @@ impl Player {
                 },
                 move |e| {
                     errors.failed.store(true, Ordering::Release);
-                    eprintln!("Не удалось продолжить воспроизведение. {e}");
+                    eprintln!(
+                        "{}",
+                        tr_format!(
+                            "Не удалось продолжить воспроизведение. {e}",
+                            "Could not resume playback. {e}"
+                        )
+                    );
                 },
                 None,
             )
-            .map_err(|e| format!("Не удалось открыть устройство вывода звука. {e}"))?;
-        stream
-            .play()
-            .map_err(|e| format!("Не удалось начать воспроизведение. {e}"))?;
+            .map_err(|e| {
+                tr_format!(
+                    "Не удалось открыть устройство вывода звука. {e}",
+                    "Could not open the audio output device. {e}"
+                )
+            })?;
+        stream.play().map_err(|e| {
+            tr_format!(
+                "Не удалось начать воспроизведение. {e}",
+                "Could not start playback. {e}"
+            )
+        })?;
         Ok(Self {
             _stream: stream,
             clock,

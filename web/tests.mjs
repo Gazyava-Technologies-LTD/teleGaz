@@ -3,6 +3,49 @@ import { test } from 'node:test'
 import { unzipSync, strFromU8 } from 'fflate'
 import { decodeAudio, makeZip } from './src/audio.ts'
 import { importModels, loadModels } from './src/models.ts'
+import { describe, problemOf } from './src/errors.ts'
+import { labels, savedLocale } from './src/locale.ts'
+import { desktopRelease } from './src/releases.ts'
+
+test('Язык страницы не влияет на язык записи и на обработку ошибки', async () => {
+  assert.equal(savedLocale(), 'ru')
+  assert.equal(labels.ru.speech.uk, 'Українська')
+  assert.equal(labels.en.speech.uk, 'Ukrainian')
+  assert.equal(labels.en.words(1), '1 word')
+  assert.equal(labels.en.words(3), '3 words')
+  const failure = await importModels([]).catch(error => problemOf(error, 'readModel'))
+  assert.equal(describe(failure, 'ru'), 'Выберите один файл en-ru-uk.tzf.')
+  assert.equal(describe(failure, 'en'), 'Select exactly one en-ru-uk.tzf file.')
+  const unknown = problemOf(new Error('private data'), 'decode')
+  assert.doesNotMatch(describe(unknown, 'en'), /private data/)
+  const files = unzipSync(makeZip([{name:'.wav', text:'demo'}], labels.en.recording))
+  assert.deepEqual(Object.keys(files), ['Recording.txt'])
+})
+
+test('Проверка релиза запрашивает только GitHub и принимает стабильную версию', async t => {
+  const signal = new AbortController().signal
+  const replies = [
+    Response.json({ tag_name:'v1.2.3', html_url:'https://test.invalid/' }),
+    Response.json({ tag_name:'v1.2.3', prerelease:true }),
+    Response.json({ tag_name:'../x' }),
+    new Response(null, {status:404}),
+    new Response(null, {status:429}),
+    new Response(null, {status:503}),
+  ]
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.github.com/repos/Gazyava-Technologies-LTD/teleGaz/releases/latest')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.referrerPolicy, 'no-referrer')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.body, undefined)
+    assert.equal(options.signal, signal)
+    return replies.shift()
+  })
+  assert.deepEqual(await desktopRelease(signal), {state:'found',tag:'v1.2.3'})
+  for (const state of ['checkFailed', 'checkFailed', 'noReleases', 'limited', 'checkFailed']) {
+    assert.deepEqual(await desktopRelease(signal), {state})
+  }
+})
 
 test('UTF-8, редакторские правки, пустая речь и совпадающие имена файлов', () => {
   const samples = [

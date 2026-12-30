@@ -2,6 +2,7 @@
 //! для TinyASR — один канал, 16 000 отсчётов в секунду, амплитуда от −1 до 1.
 //! Все преобразования идут в памяти. Временные записи на диск не попадают.
 
+use crate::i18n::{tr, tr_format};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream};
 use ogg::reading::PacketReader;
@@ -43,7 +44,10 @@ struct Resampler {
 impl Resampler {
     fn new(rate: u32) -> Result<Self, String> {
         if !(1_000..=768_000).contains(&rate) {
-            return Err(format!("Недопустимая частота аудио ({rate} Гц)."));
+            return Err(tr_format!(
+                "Недопустимая частота аудио ({rate} Гц).",
+                "Invalid sample rate ({rate} Hz)."
+            ));
         }
         let mut s = Self {
             rate,
@@ -126,7 +130,11 @@ impl Resampler {
             self.push(&vec![0.0; self.half]);
         }
         if self.result.is_empty() {
-            return Err("В записи нет аудиоданных.".into());
+            return Err(tr(
+                "В записи нет аудиоданных.",
+                "The recording contains no audio data.",
+            )
+            .into());
         }
         Ok(self.result)
     }
@@ -136,13 +144,22 @@ impl Resampler {
 /// сообщение Telegram можно открыть и с расширением .opus, и без него.
 pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
     if !keep() {
-        return Err("Остановлено".into());
+        return Err(tr("Остановлено", "Stopped").into());
     }
-    let mut file =
-        File::open(path).map_err(|e| format!("Не удалось открыть «{}». {e}", path.display()))?;
+    let mut file = File::open(path).map_err(|e| {
+        tr_format!(
+            "Не удалось открыть «{}». {e}",
+            "Could not open “{}”. {e}",
+            path.display()
+        )
+    })?;
     let mut magic = [0; 4];
-    file.read_exact(&mut magic)
-        .map_err(|_| "Пустой или повреждённый файл.")?;
+    file.read_exact(&mut magic).map_err(|_| {
+        tr(
+            "Пустой или повреждённый файл.",
+            "The file is empty or damaged.",
+        )
+    })?;
     file.rewind().map_err(|e| e.to_string())?;
     if &magic == b"OggS" {
         // Ogg — контейнер. Только поток Opus нуждается в отдельном декодере,
@@ -150,7 +167,7 @@ pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
         let mut reader = PacketReader::new(BufReader::new(&mut file));
         let head = reader
             .read_packet_expected()
-            .map_err(|e| format!("Ошибка заголовка Ogg. {e}"))?;
+            .map_err(|e| tr_format!("Ошибка заголовка Ogg. {e}", "Invalid Ogg header. {e}"))?;
         if head.data.starts_with(b"OpusHead") {
             return opus(reader, head, keep);
         }
@@ -168,7 +185,12 @@ pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
     };
     let mut media = symphonia::default::get_probe()
         .format(&hint, stream, &options, &Default::default())
-        .map_err(|e| format!("Не удалось определить формат файла. {e}"))?
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось определить формат файла. {e}",
+                "Could not identify the file format. {e}"
+            )
+        })?
         .format;
     // У видео MP4 первой часто идёт дорожка изображения. Перебираем дорожки
     // до первого поддерживаемого аудиокодека и пропускаем все остальные.
@@ -181,29 +203,44 @@ pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
                 .ok()
                 .map(|decoder| (track.id, decoder))
         })
-        .ok_or("Нет поддерживаемой звуковой дорожки. Для MP4 и M4A нужен звук AAC-LC.")?;
+        .ok_or(tr(
+            "Нет поддерживаемой звуковой дорожки. Для MP4 и M4A нужен звук AAC-LC.",
+            "No supported audio track. MP4 and M4A require AAC-LC audio.",
+        ))?;
     let mut resampler: Option<Resampler> = None;
     let mut mono = Vec::new();
     let mut samples: Option<SampleBuffer<f32>> = None;
     loop {
         if !keep() {
-            return Err("Остановлено".into());
+            return Err(tr("Остановлено", "Stopped").into());
         }
         let packet = match media.next_packet() {
             Ok(p) => p,
             Err(Error::IoError(e)) if e.kind() == ErrorKind::UnexpectedEof => break,
-            Err(e) => return Err(format!("Ошибка чтения аудио. {e}")),
+            Err(e) => {
+                return Err(tr_format!(
+                    "Ошибка чтения аудио. {e}",
+                    "Could not read the audio. {e}"
+                ));
+            }
         };
         if packet.track_id() != id {
             continue;
         }
-        let decoded = decoder
-            .decode(&packet)
-            .map_err(|e| format!("Ошибка декодирования аудио. {e}"))?;
+        let decoded = decoder.decode(&packet).map_err(|e| {
+            tr_format!(
+                "Ошибка декодирования аудио. {e}",
+                "Could not decode the audio. {e}"
+            )
+        })?;
         let spec = *decoded.spec();
         let channels = spec.channels.count();
         if channels == 0 {
-            return Err("Аудиодорожка без каналов.".into());
+            return Err(tr(
+                "Аудиодорожка без каналов.",
+                "The audio track has no channels.",
+            )
+            .into());
         }
         if decoded.frames() == 0 {
             continue;
@@ -213,7 +250,11 @@ pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
         }
         let res = resampler.as_mut().unwrap();
         if spec.rate != res.rate {
-            return Err("Частота звука меняется внутри дорожки.".into());
+            return Err(tr(
+                "Частота звука меняется внутри дорожки.",
+                "The sample rate changes within the track.",
+            )
+            .into());
         }
         if samples
             .as_ref()
@@ -235,7 +276,9 @@ pub fn load(path: &Path, keep: impl Fn() -> bool) -> Result<Vec<f32>, String> {
             res.push(&mono);
         }
     }
-    resampler.ok_or("В файле нет звука.")?.finish()
+    resampler
+        .ok_or(tr("В файле нет звука.", "The file contains no audio."))?
+        .finish()
 }
 
 /// Голосовые Telegram. По RFC 7845 pre-skip и позиции страниц всегда
@@ -247,15 +290,19 @@ fn opus(
 ) -> Result<Vec<f32>, String> {
     let h = &head.data;
     if h.len() < 19 || h[8] > 15 || !(1..=2).contains(&h[9]) || h[18] != 0 {
-        return Err("Ожидается обычный Ogg Opus с одним или двумя каналами.".into());
+        return Err(tr(
+            "Ожидается обычный Ogg Opus с одним или двумя каналами.",
+            "Expected a standard mono or stereo Ogg Opus file.",
+        )
+        .into());
     }
     let serial = head.stream_serial();
     let channels = h[9] as usize;
     let skip = u16::from_le_bytes([h[10], h[11]]) as u64;
     let gain_db = i16::from_le_bytes([h[16], h[17]]) as f32 / 256.0;
     let gain = 10.0_f32.powf(gain_db / 20.0);
-    let mut decoder =
-        OpusDecoder::new(48_000, channels).map_err(|e| format!("Ошибка запуска Opus. {e}"))?;
+    let mut decoder = OpusDecoder::new(48_000, channels)
+        .map_err(|e| tr_format!("Ошибка запуска Opus. {e}", "Could not initialize Opus. {e}"))?;
     let mut pcm = vec![0.0f32; decoder.max_frame_size_per_channel() * channels];
     let mut mono = Vec::new();
     let mut res = Resampler::new(48_000)?;
@@ -264,27 +311,36 @@ fn opus(
     let mut tags = false;
     while let Some(p) = reader
         .read_packet()
-        .map_err(|e| format!("Ошибка чтения Ogg. {e}"))?
+        .map_err(|e| tr_format!("Ошибка чтения Ogg. {e}", "Could not read the Ogg file. {e}"))?
     {
         if !keep() {
-            return Err("Остановлено".into());
+            return Err(tr("Остановлено", "Stopped").into());
         }
         if p.stream_serial() != serial {
             continue;
         }
         if !tags {
             if !p.data.starts_with(b"OpusTags") {
-                return Err("Повреждён заголовок OpusTags.".into());
+                return Err(tr(
+                    "Повреждён заголовок OpusTags.",
+                    "The OpusTags header is damaged.",
+                )
+                .into());
             }
             tags = true;
             continue;
         }
         if p.data.is_empty() {
-            return Err("Пустой звуковой пакет Opus.".into());
+            return Err(tr("Пустой звуковой пакет Opus.", "Empty Opus audio packet.").into());
         }
         let n = decoder
             .decode_float(&p.data, &mut pcm, false)
-            .map_err(|e| format!("Ошибка декодирования голосового сообщения. {e}"))?;
+            .map_err(|e| {
+                tr_format!(
+                    "Ошибка декодирования голосового сообщения. {e}",
+                    "Could not decode the voice message. {e}"
+                )
+            })?;
         let start = skip.saturating_sub(decoded).min(n as u64) as usize;
         let mut end = n;
         // На первой странице с аудио возможен ненулевой сдвиг времени.
@@ -328,15 +384,23 @@ impl Recorder {
     /// Вызывается явным действием пользователя. Сохраняем родной формат
     /// устройства, поскольку многие драйверы не открывают моно 16 кГц.
     pub fn start() -> Result<Self, String> {
-        let device = cpal::default_host()
-            .default_input_device()
-            .ok_or("Микрофон не найден. Проверьте устройство ввода в настройках звука Windows.")?;
-        let supported = device
-            .default_input_config()
-            .map_err(|e| format!("Нет доступа к микрофону. Проверьте разрешения Windows. {e}"))?;
+        let device = cpal::default_host().default_input_device().ok_or(tr(
+            "Микрофон не найден. Проверьте устройство ввода в настройках звука.",
+            "No microphone found. Check the input device in your sound settings.",
+        ))?;
+        let supported = device.default_input_config().map_err(|e| {
+            tr_format!(
+                "Нет доступа к микрофону. Проверьте разрешения системы. {e}",
+                "Microphone access denied. Check your system permissions. {e}"
+            )
+        })?;
         let config = supported.config();
         if config.channels == 0 {
-            return Err("Микрофон не передаёт звуковые каналы.".into());
+            return Err(tr(
+                "Микрофон не передаёт звуковые каналы.",
+                "The microphone provides no audio channels.",
+            )
+            .into());
         }
         match supported.sample_format() {
             SampleFormat::F32 => Self::open::<f32>(device, config),
@@ -349,7 +413,10 @@ impl Recorder {
             SampleFormat::U16 => Self::open::<u16>(device, config),
             SampleFormat::U32 => Self::open::<u32>(device, config),
             SampleFormat::U64 => Self::open::<u64>(device, config),
-            kind => Err(format!("Неподдерживаемый формат микрофона ({kind}).")),
+            kind => Err(tr_format!(
+                "Неподдерживаемый формат микрофона ({kind}).",
+                "Unsupported microphone format ({kind})."
+            )),
         }
     }
 
@@ -395,19 +462,29 @@ impl Recorder {
                         && let Ok(mut msg) = overflow.lock()
                     {
                         msg.get_or_insert_with(|| {
-                            "Не удалось записать звук без пропусков. Повторите запись.".to_owned()
+                            tr(
+                                "Не удалось записать звук без пропусков. Повторите запись.",
+                                "The recording has gaps. Try recording again.",
+                            )
+                            .to_owned()
                         });
                     }
                 },
                 move |e| {
                     if let Ok(mut msg) = error.lock() {
-                        *msg = Some(format!("Микрофон отключён или недоступен. {e}"));
+                        *msg = Some(tr_format!(
+                            "Микрофон отключён или недоступен. {e}",
+                            "The microphone is disconnected or unavailable. {e}"
+                        ));
                     }
                 },
                 None,
             )
             .map_err(|e| {
-                format!("Не удалось открыть микрофон. Проверьте разрешение на запись. {e}")
+                tr_format!(
+                    "Не удалось открыть микрофон. Проверьте разрешение на запись. {e}",
+                    "Could not open the microphone. Check your recording permissions. {e}"
+                )
             })?;
         let worker = std::thread::Builder::new()
             .name("teleGaz-mic".into())
@@ -417,10 +494,18 @@ impl Recorder {
                 }
                 resampler.finish()
             })
-            .map_err(|e| format!("Не удалось начать обработку звука. {e}"))?;
-        stream
-            .play()
-            .map_err(|e| format!("Не удалось начать запись. {e}"))?;
+            .map_err(|e| {
+                tr_format!(
+                    "Не удалось начать обработку звука. {e}",
+                    "Could not start audio processing. {e}"
+                )
+            })?;
+        stream.play().map_err(|e| {
+            tr_format!(
+                "Не удалось начать запись. {e}",
+                "Could not start recording. {e}"
+            )
+        })?;
         Ok(Self {
             stream,
             meter,
@@ -438,10 +523,12 @@ impl Recorder {
     /// освобождается отправитель очереди, и рабочий поток дочитывает её хвост.
     pub fn stop(self) -> Result<(Vec<f32>, Option<String>), String> {
         drop(self.stream);
-        let audio = self
-            .worker
-            .join()
-            .map_err(|_| "Сбой при обработке записи.")?;
+        let audio = self.worker.join().map_err(|_| {
+            tr(
+                "Сбой при обработке записи.",
+                "Could not process the recording.",
+            )
+        })?;
         // При сбое устройства уже принятый звук остаётся доступен для экспорта.
         let warning = self.failure.lock().ok().and_then(|mut slot| slot.take());
         match audio {

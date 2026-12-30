@@ -5,6 +5,7 @@
 /checkpoint/
 /run-*/
 /settings.json
+/soda.json
 *.wav
 *.ogg
 *.opus

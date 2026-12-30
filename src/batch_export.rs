@@ -1,5 +1,6 @@
 //! Пакетный экспорт расшифровок. В архив и выбранную папку попадают
 //! только тексты UTF-8. Исходные пути не используются для записи.
+use crate::i18n::{tr, tr_format};
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -67,7 +68,7 @@ fn stem(name: &str) -> String {
     }
     let clean = clean.trim_matches(|c: char| c == '.' || c.is_whitespace());
     if clean.is_empty() {
-        "Запись".into()
+        tr("Запись", "Recording").into()
     } else if reserved(clean) {
         format!("_{clean}")
     } else {
@@ -116,7 +117,12 @@ fn temporary(dir: &Path) -> Result<NamedTempFile, String> {
         .prefix(".telegaz-")
         .suffix(".part")
         .tempfile_in(dir)
-        .map_err(|e| format!("Не удалось создать временный файл. {e}"))
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось создать временный файл. {e}",
+                "Could not create a temporary file. {e}"
+            )
+        })
 }
 
 fn save_one(dir: &Path, pool: &mut Names, file: &TextFile) -> Result<PathBuf, String> {
@@ -124,7 +130,12 @@ fn save_one(dir: &Path, pool: &mut Names, file: &TextFile) -> Result<PathBuf, St
     let mut temp = temporary(dir)?;
     temp.write_all(file.text.as_bytes())
         .and_then(|_| temp.as_file().sync_all())
-        .map_err(|e| format!("Не удалось записать текст. {e}"))?;
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось записать текст. {e}",
+                "Could not write the text. {e}"
+            )
+        })?;
     loop {
         let path = dir.join(pool.take(&base));
         match temp.persist_noclobber(&path) {
@@ -132,7 +143,13 @@ fn save_one(dir: &Path, pool: &mut Names, file: &TextFile) -> Result<PathBuf, St
             // За время записи другой процесс мог занять выбранное имя.
             // Меняем только имя, сохраняем уже подготовленный текст.
             Err(error) if error.error.kind() == ErrorKind::AlreadyExists => temp = error.file,
-            Err(error) => return Err(format!("Не удалось сохранить текст. {}", error.error)),
+            Err(error) => {
+                return Err(tr_format!(
+                    "Не удалось сохранить текст. {}",
+                    "Could not save the text. {}",
+                    error.error
+                ));
+            }
         }
     }
 }
@@ -141,20 +158,35 @@ fn save_one(dir: &Path, pool: &mut Names, file: &TextFile) -> Result<PathBuf, St
 /// при ошибке следующей записи. Возвращаем фактические пути с суффиксами.
 pub fn folder(dir: &Path, files: &[TextFile]) -> Result<Vec<PathBuf>, String> {
     if files.is_empty() {
-        return Err("Нет расшифровок для экспорта.".into());
+        return Err(tr("Нет расшифровок для экспорта.", "No transcripts to export.").into());
     }
     let mut pool = Names::default();
-    let entries =
-        fs::read_dir(dir).map_err(|e| format!("Не удалось открыть выбранную папку. {e}"))?;
+    let entries = fs::read_dir(dir).map_err(|e| {
+        tr_format!(
+            "Не удалось открыть выбранную папку. {e}",
+            "Could not open the selected folder. {e}"
+        )
+    })?;
     for entry in entries {
-        let entry = entry.map_err(|e| format!("Не удалось прочитать содержимое папки. {e}"))?;
+        let entry = entry.map_err(|e| {
+            tr_format!(
+                "Не удалось прочитать содержимое папки. {e}",
+                "Could not read the contents of the folder. {e}"
+            )
+        })?;
         pool.taken
             .insert(entry.file_name().to_string_lossy().to_lowercase());
     }
     let mut paths = Vec::with_capacity(files.len());
     for file in files {
-        let path = save_one(dir, &mut pool, file)
-            .map_err(|e| format!("{e} Сохранено файлов {} из {}.", paths.len(), files.len()))?;
+        let path = save_one(dir, &mut pool, file).map_err(|e| {
+            tr_format!(
+                "{e} Сохранено файлов {} из {}.",
+                "{e} Saved {} of {} files.",
+                paths.len(),
+                files.len()
+            )
+        })?;
         paths.push(path);
     }
     Ok(paths)
@@ -164,10 +196,10 @@ pub fn folder(dir: &Path, files: &[TextFile]) -> Result<Vec<PathBuf>, String> {
 /// каталога ZIP и сброса данных на диск старый документ не трогаем.
 pub fn archive(path: &Path, files: &[TextFile], replace: bool) -> Result<(), String> {
     if files.is_empty() {
-        return Err("Нет расшифровок для экспорта.".into());
+        return Err(tr("Нет расшифровок для экспорта.", "No transcripts to export.").into());
     }
     if path.file_name().is_none() {
-        return Err("Выберите имя архива.".into());
+        return Err(tr("Выберите имя архива.", "Choose a name for the archive.").into());
     }
     let dir = path
         .parent()
@@ -180,16 +212,34 @@ pub fn archive(path: &Path, files: &[TextFile], replace: bool) -> Result<(), Str
         let large = file.text.len() as u64 >= u32::MAX as u64;
         writer
             .start_file(name, options.large_file(large))
-            .map_err(|e| format!("Не удалось добавить текст в ZIP. {e}"))?;
-        writer
-            .write_all(file.text.as_bytes())
-            .map_err(|e| format!("Не удалось записать текст в ZIP. {e}"))?;
+            .map_err(|e| {
+                tr_format!(
+                    "Не удалось добавить текст в ZIP. {e}",
+                    "Could not add the text to the ZIP archive. {e}"
+                )
+            })?;
+        writer.write_all(file.text.as_bytes()).map_err(|e| {
+            tr_format!(
+                "Не удалось записать текст в ZIP. {e}",
+                "Could not write the text to the ZIP archive. {e}"
+            )
+        })?;
     }
     writer
         .finish()
-        .map_err(|e| format!("Не удалось завершить ZIP. {e}"))?
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось завершить ZIP. {e}",
+                "Could not finish the ZIP archive. {e}"
+            )
+        })?
         .sync_all()
-        .map_err(|e| format!("Не удалось записать ZIP на диск. {e}"))?;
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось записать ZIP на диск. {e}",
+                "Could not write the ZIP archive to disk. {e}"
+            )
+        })?;
     let saved = if replace {
         temp.persist(path)
     } else {
@@ -197,10 +247,16 @@ pub fn archive(path: &Path, files: &[TextFile], replace: bool) -> Result<(), Str
     };
     match saved {
         Ok(_) => Ok(()),
-        Err(e) if e.error.kind() == ErrorKind::AlreadyExists => {
-            Err("Архив уже существует. Выберите другое имя или подтвердите замену.".into())
-        }
-        Err(e) => Err(format!("Не удалось сохранить архив. {}", e.error)),
+        Err(e) if e.error.kind() == ErrorKind::AlreadyExists => Err(tr(
+            "Архив уже существует. Выберите другое имя или подтвердите замену.",
+            "An archive with this name already exists. Choose another name or confirm replacement.",
+        )
+        .into()),
+        Err(e) => Err(tr_format!(
+            "Не удалось сохранить архив. {}",
+            "Could not save the archive. {}",
+            e.error
+        )),
     }
 }
 

@@ -14,55 +14,85 @@ Drop 20 recordings into **teleGaz**. Each opens in its own tab. Correct the firs
 
 Click a timestamp to replay a phrase. To compare TinyASR INT4 and FP32 on the same audio, choose **A/B**. The comparison view highlights words where the models disagree.
 
-The interface is in Russian. The desktop app uses Rust, GPUI and CPU inference. You choose the model downloads. Once installed, the speech engines process your recordings on your computer.
+**New in 1.3.0** · Choose Russian or English for the interface on desktop and web. Your speech language stays separate. Check for desktop releases from **About** or mix a drink in [Soda 3D](#soda-3d) while your files run.
 
-**[Try teleGaz Web](https://gazyava-technologies-ltd.github.io/teleGaz/)** for Russian, English or Ukrainian. Click **Загрузить модель** to fetch TinyASR INT4 (about 36 MB), then drop files or record with your microphone. Speech recognition runs in a Rust WebAssembly worker in your browser. [Source, privacy and setup](web/README.md).
+The desktop app uses Rust, GPUI and CPU inference. You choose which models to download. Once installed, the speech engines process recordings on your computer.
+
+**[Try teleGaz Web](https://gazyava-technologies-ltd.github.io/teleGaz/)** for Russian, English or Ukrainian speech. Open the gear menu and select **English**, then click **Download model** to fetch TinyASR INT4 (about 36 MB). Drop audio files or record with your microphone. Edit the transcripts and download a TXT or a ZIP. A Rust WebAssembly worker processes the audio in your browser. [Source, privacy and setup](web/README.md).
 
 ## Get started
 
-[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/SHA256SUMS.txt). Each release archive is portable and comes without model weights.
+[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/SHA256SUMS.txt). Each release archive is portable and comes without model weights.
 
 | System | Choose `x64` for | Choose `arm64` for | After extraction |
 | --- | --- | --- | --- |
-| Windows | [Intel or AMD x64 PCs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-x64.zip) | [Windows 11 on Arm](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-arm64.zip) | Run `teleGaz.exe` |
-| macOS | [Intel Macs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-x64.zip) | [Macs with Apple silicon](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-arm64.zip) | Open `teleGaz.app` |
-| Linux | [`x86_64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-x64.tar.gz) | [`aarch64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-arm64.tar.gz) | Run `./teleGaz` |
+| Windows | [Intel or AMD x64 PCs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-x64.zip) | [Windows 11 on Arm](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-arm64.zip) | Run `teleGaz.exe` |
+| macOS | [Intel Macs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-x64.zip) | [Macs with Apple silicon](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-arm64.zip) | Open `teleGaz.app` |
+| Linux | [`x86_64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-x64.tar.gz) | [`aarch64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-arm64.tar.gz) | Run `./teleGaz` |
 
-Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. The table links to the six portable builds of **teleGaz 1.2.0**.
+Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. The table links to the six portable builds of **teleGaz 1.3.0**.
 
 On Windows and Linux, extract to a writable folder. The app keeps its data beside the executable. On macOS, data goes in `~/Library/Application Support/teleGaz`.
 
 The Windows executables are unsigned. The macOS apps have ad hoc signatures and have not been notarized by Apple, so macOS may block the first launch. Both Linux builds target Ubuntu 24.04 with a graphical session, Vulkan, fontconfig and ALSA. Each Linux archive lists the linked libraries in `runtime-libraries.txt`.
 
-1. On first launch, open **Модели** and start with **TinyASR INT4**. Click **Скачать** to see the source and download size. Click **Начать загрузку** to confirm.
+1. The default interface language is Russian. Press **Ctrl+,** and choose **English**. Open **Models** and select **TinyASR INT4**. Click **Download** to see the source and size, then **Start download**.
 2. Select the spoken language. Drop files onto the window, press **Ctrl+O** to select several recordings or **Ctrl+R** to record. Press **Ctrl+R** again to stop and transcribe.
-3. Edit the result in **Текст**. Press **Ctrl+S** to save a text file. In **По времени**, click a segment to hear it or export the original timed segments as SRT. Edits to the plain text stay separate from the subtitles.
+3. Edit the result in **Text**. Press **Ctrl+S** to save a text file. In **Timeline**, click a segment to hear it or export the original timed segments as SRT. Edits to the plain text stay separate from the subtitles.
 
 The data folder holds `models/` and `settings.json`. The single-file save dialog starts in `exports/`. Save recordings as WAV with **Ctrl+Shift+S**. Session history stays in memory. Upgrading a Windows or Linux setup? Close teleGaz, keep your data folder and replace the executable.
+
+### Settings and updates
+
+Press **Ctrl+,** on desktop or click the gear in the web header to change the interface language. The desktop app saves preferences in `settings.json`. Web preferences stay in your browser. Choose the spoken language separately before you add recordings.
+
+Press **F1** on desktop or open **Settings → About** on the web. **Check for updates** asks the public GitHub API for the latest stable desktop release. You choose whether to open the release page and download an archive. The check sends no recordings or transcripts and installs nothing.
 
 ## Batch transcription
 
 1. Choose the model and spoken language, then drop your recordings together. Files run in order. **Ctrl+H** shows the whole queue, including errors and files still waiting.
 2. Choose an export below. You can pick the destination while transcription is running. teleGaz waits for the requested tabs to finish and saves the text as edited at that point.
-3. Keep the window open until the status bar confirms the export. If a recording fails, open its tab and click **Повторить** to retry. Other files keep moving through the queue.
+3. Keep the window open until the status bar confirms the export. If a recording fails, open its tab and click **Retry** to retry. Other files keep moving through the queue.
 
 | What to save | Control | Output |
 | --- | --- | --- |
 | Current transcript | **TXT** · Ctrl+S | One editable text file |
-| Open tabs | **Все TXT** · Ctrl+Shift+E | One UTF-8 TXT per recording in a folder you choose |
+| Open tabs | **All TXT** · Ctrl+Shift+E | One UTF-8 TXT per recording in a folder you choose |
 | Open tabs in one archive | **ZIP** · Ctrl+Alt+E | The same TXT files in a single ZIP |
 
 **Names and contents.** Both `interview.wav` and `interview.ogg` can be in the same batch. Their transcripts become `interview.txt` and `interview (2).txt`. Folder export also skips names already in use. Replacing an existing ZIP requires confirmation. The archive contains only text files.
 
-**Which tabs count?** Batch export includes the tabs open when you request it. Files added later belong to a future export. Closed and failed tabs are skipped. A successful recording with no detected speech produces an empty TXT. In **A/B**, choose the transcript for each tab in **Сравнить**. The selected version is marked **Выбран для TXT**.
+**Which tabs count?** Batch export includes the tabs open when you request it. Files added later belong to a future export. Closed and failed tabs are skipped. A successful recording with no detected speech produces an empty TXT. In **A/B**, choose the transcript for each tab in **Compare**. The selected version is marked **Selected for TXT**.
 
-**Пауза** lets the current recording finish before stopping the queue. **Продолжить** resumes it. **Отменить** beside a scheduled export cancels the export and leaves transcription running. The app writes transcripts only when you request a save.
+**Pause** lets the current recording finish before stopping the queue. **Resume** resumes it. **Cancel** beside a scheduled export cancels the export and leaves transcription running. The app writes transcripts only when you request a save.
 
 ### Play while you wait
 
-**Ctrl+G** opens 42 games, including a minefield, a gold mine and a snake. Spin **Газовый автомат** to unlock one of eight tools. For example, **Минута славы** estimates speaking time at three reading speeds. Preview on the transcript or try the built-in sample. Copy a result only when you want it. The arcade works without speech models or an internet connection.
+**Ctrl+G** opens 42 games, including a minefield, a gold mine and a snake. Spin **Gas Slots** to unlock one of eight tools. For example, **Minute of Fame** estimates speaking time at three reading speeds. Preview on the transcript or try the built-in sample. Copy a result only when you want it. The arcade works without speech models or an internet connection.
 
 [All 42 games and controls in Russian](docs/ARCADE.md) · [Start directly in the arcade](#build-and-run)
+
+### Soda 3D
+
+Click the cup in the desktop header, open **Soda 3D** from the arcade or press **Ctrl+Shift+G**. This separate GPUI game has a 360 ml glass and three shelves with **42 drinks, 42 syrups and 42 toppings**.
+
+Try ginger ale, mint syrup and a lime wheel in free play. For a challenge, switch to orders. Each ticket asks for two drinks, a syrup and a topping. Match all four amounts without extras to earn five stars. Consecutive perfect orders earn bonus points.
+
+| Control | Action |
+| --- | --- |
+| 1 / 2 / 3 | Switch between drinks, syrups and toppings |
+| Hold the left mouse button in the glass | Stir in circles, shake with quick strokes or pull sideways to tip the cup |
+| Drag with the right mouse button | Look around the restaurant |
+| F3 / F4 | Show the delivered frame rate / toggle the wide restaurant view |
+| Space | Stir the drink |
+| Enter | Serve once pouring finishes |
+| F5 | Pour by hand in close-up. Aim at the mouth, hold the left mouse button to pour and release to pause. Enter finishes automatically. |
+| Backspace / Ctrl+Z | Undo the last ingredient |
+| Esc | Close the game window |
+
+In orders, missing more than 15% of a manual pour reduces the maximum rating. Keep pouring past **360 ml** and the excess runs down the glass onto the floor. The recipe and score reflect what remains. **Clear** also cleans up the puddle. On **Serve**, drag to orbit the customer as the cup empties. The 3D scene uses GPUI display callbacks and a separate rendering thread. Frame rate depends on your display, window size and processor.
+
+Your favorite recipe, glass preference and scores are saved in `soda.json` in the data folder. The [ingredient list](src/soda/stock.rs), [liquid and floating toppings](src/soda/sim.rs) and [3D renderer](src/soda/render.rs) run entirely on desktop. The browser edition focuses on transcription.
 
 ### Keyboard and themes
 
@@ -79,8 +109,11 @@ Press **Ctrl+K** and type a theme name, or press **Ctrl+T** to show the eight th
 | Ctrl+K | Search commands and themes |
 | Ctrl+T | Show just the themes |
 | Ctrl+Enter | Run again with the selected model and settings |
-| Ctrl+B | Show or hide settings, including in compact windows |
+| Ctrl+B | Show or hide the speech controls |
+| Ctrl+, | Open Settings |
+| F1 | Open About |
 | Ctrl+G | Open the arcade |
+| Ctrl+Shift+G | Open Soda 3D |
 | Ctrl+Shift+S | Save the current audio as WAV |
 | Esc | Close the palette or request cancellation of a running job |
 
@@ -104,7 +137,7 @@ Supported inputs include Ogg Opus voice messages, WAV, FLAC, MP3, Vorbis and com
 
 ### What got faster in 1.1?
 
-Repeat runs can reuse the most recent TinyASR recognizers. A/B mode splits the selected thread count between the two models when at least two threads are available. Choose **Ctrl+K → Выгрузить модели из памяти** to release the cache.
+Repeat runs can reuse the most recent TinyASR recognizers. A/B mode splits the selected thread count between the two models when at least two threads are available. Choose **Ctrl+K → Unload models from memory** to release the cache.
 
 ![Separate timing experiments on an AMD Ryzen 5 7500F](docs/figures/speed.svg)
 
@@ -138,9 +171,25 @@ cargo run --release --locked
 cargo run --release --locked -- --arcade
 ```
 
+To build the [web edition](web/README.md) with Node.js 24 or later, continue from the repository root.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cd web
+npm ci
+npm test
+npm run engine
+npm run build -- --base /teleGaz/
+cd ..
+```
+
+The static site is in `web/dist/`. GitHub Pages serves it under `/teleGaz/`. The [Rust adapter](web/engine/README.md) uses INT4 weights with SIMD128 and floating-point activations.
+
 Cargo builds the desktop binary in `target/release/`. A standard checkout stores data at the project root. [Browse the full source](https://github.com/Gazyava-Technologies-LTD/teleGaz) for the code links below.
 
 ## Inside the project
+
+[Desktop settings](src/app/settings.rs) and [browser settings](web/src/Settings.tsx) both offer manual checks for stable desktop releases.
 
 Follow a dropped file from [the window](src/app.rs) through [the queue](src/app/batch.rs), [audio decoding](src/audio.rs) and [the worker](src/worker.rs) to [TinyASR](src/engine.rs). [File tabs](src/app/file_tabs.rs) keep the active recording in view. [Export scheduling](src/app/export_ui.rs) tracks the requested tabs and [batch export](src/batch_export.rs) creates the TXT files or ZIP. The two passes share one decoded buffer. [Word alignment](src/diff.rs) maps differences back to UTF-8 ranges for highlighting. The [theme table](src/themes.rs) drives the UI and the Windows icon resources built from [one SVG](assets/teleGaz.svg).
 

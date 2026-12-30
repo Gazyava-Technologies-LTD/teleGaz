@@ -1,5 +1,6 @@
 //! Необязательный адаптер GigaAM. Rust запускает Python только после выбора
 //! этой модели. Python и PyTorch не входят в базовый дистрибутив teleGaz.
+use crate::i18n::{tr, tr_format};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::{
@@ -73,7 +74,12 @@ fn execute(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Не удалось запустить uv или Python / {e}"))?;
+        .map_err(|e| {
+            tr_format!(
+                "Не удалось запустить uv или Python / {e}",
+                "Could not launch uv or Python / {e}"
+            )
+        })?;
     let (mut input, output, mut errors) = (
         proc.stdin.take().unwrap(),
         proc.stdout.take().unwrap(),
@@ -116,7 +122,7 @@ fn execute(
         }
         let status = proc.wait().map_err(|e| e.to_string())?;
         if stop {
-            return Err("Отменено".into());
+            return Err(tr("Отменено", "Cancelled").into());
         }
         let err = err.join().unwrap_or_default();
         if !status.success() {
@@ -125,12 +131,12 @@ fn execute(
                 err.lines()
                     .rev()
                     .find(|s| !s.trim().is_empty())
-                    .unwrap_or("ошибка запуска")
+                    .unwrap_or(tr("ошибка запуска", "launch failed"))
             ));
         }
         writer
             .join()
-            .map_err(|_| "Ошибка передачи звука".to_owned())?
+            .map_err(|_| tr("Ошибка передачи звука", "Could not transfer audio").to_owned())?
             .map_err(|e| e.to_string())
     })
 }
@@ -140,7 +146,10 @@ pub fn install(
     id: &str,
     mut progress: impl FnMut(u64, u64) -> bool,
 ) -> Result<(), String> {
-    name(id).ok_or("Модель не входит в каталог")?;
+    name(id).ok_or(tr(
+        "Модель не входит в каталог",
+        "This model is not in the catalog",
+    ))?;
     let uv = Path::new(if cfg!(windows) { "uv.exe" } else { "uv" });
     let env = dir.join("gigaam-env");
     if !python(dir).is_file() {
@@ -179,7 +188,11 @@ pub fn run(
     mut keep: impl FnMut(f32) -> bool,
 ) -> Result<Vec<(f32, f32, String)>, String> {
     if !ready(dir, id) {
-        return Err("Установите GigaAM во вкладке «Модели»".into());
+        return Err(tr(
+            "Установите GigaAM во вкладке «Модели»",
+            "Install GigaAM from the Models tab",
+        )
+        .into());
     }
     let mut chunks = vec![];
     let mut pos = 0.;
@@ -193,7 +206,11 @@ pub fn run(
         keep(pos)
     })?;
     if chunks.is_empty() {
-        return Err("GigaAM не вернул ни одного фрагмента".into());
+        return Err(tr(
+            "GigaAM не вернул ни одного фрагмента",
+            "GigaAM returned no segments",
+        )
+        .into());
     }
     Ok(chunks)
 }

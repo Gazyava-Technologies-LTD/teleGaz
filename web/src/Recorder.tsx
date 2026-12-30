@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
+import { labels, type Locale } from './locale'
+import type { Problem } from './errors'
 import { Button } from '@/components/ui/button'
 
 // Браузер выбирает доступный контейнер (обычно WebM или MP4).
 // Полученная запись проходит ту же очередь, что и обычный файл.
-export function Recorder({ onFile, onError }: {
+export function Recorder({ locale, onFile, onError }: {
+  locale: Locale
   onFile: (file: File) => void
-  onError: (message: string) => void
+  onError: (problem?: Problem) => void
 }) {
+  const t = labels[locale]
   const recorder = useRef<MediaRecorder | null>(null)
   const [seconds, setSeconds] = useState<number | null>(null)
   const [pending, setPending] = useState(false)
@@ -25,9 +29,9 @@ export function Recorder({ onFile, onError }: {
       if (recorder.current.state === 'recording') recorder.current.stop()
       return
     }
-    onError('')
+    onError()
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      onError('Запись недоступна в этом браузере. Откройте аудиофайл.')
+      onError({ code: 'recordingUnavailable' })
       return
     }
     let stream: MediaStream | undefined
@@ -46,7 +50,7 @@ export function Recorder({ onFile, onError }: {
       mic.onerror = () => {
         failed = true
         mic.stream.getTracks().forEach(track => track.stop())
-        onError('Запись прервалась. Проверьте подключение микрофона.')
+        onError({ code: 'recordingStopped' })
       }
       mic.onstop = () => {
         clearInterval(clock)
@@ -55,11 +59,11 @@ export function Recorder({ onFile, onError }: {
         if (!alive.current) return
         setSeconds(null)
         if (failed) return
-        if (!chunks.length) return onError('Микрофон не записал звук.')
+        if (!chunks.length) return onError({ code: 'recordingEmpty' })
         const type = chunks[0].type || mic.mimeType
         const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'
-        const time = new Date(start).toLocaleTimeString('ru-RU').replaceAll(':', '-')
-        onFile(new File(chunks, 'Запись ' + time + '.' + ext, { type }))
+        const time = new Date(start).toTimeString().slice(0, 8).replaceAll(':', '-')
+        onFile(new File(chunks, t.recording + ' ' + time + '.' + ext, { type }))
       }
       mic.start()
       recorder.current = mic
@@ -67,14 +71,14 @@ export function Recorder({ onFile, onError }: {
       const clock = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 250)
     } catch {
       stream?.getTracks().forEach(track => track.stop())
-      onError('Нет доступа к микрофону. Проверьте разрешение на запись в браузере.')
+      onError({ code: 'noMic' })
     } finally {
       setPending(false)
     }
   }
 
   return <Button variant="outline" className={seconds == null ? '' : 'recording'} onClick={toggle} disabled={pending}>
-    {seconds == null ? <><Mic />Записать</> : <><Square fill="currentColor" />
-      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} Стоп</>}
+    {seconds == null ? <><Mic />{t.record}</> : <><Square fill="currentColor" />
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} {t.stop}</>}
   </Button>
 }
