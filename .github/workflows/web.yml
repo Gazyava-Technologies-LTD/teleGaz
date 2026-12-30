@@ -1,0 +1,94 @@
+name: teleGaz Web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'vendor/tinyasr/**'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Let the active deployment finish before publishing the next build.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install locked web dependencies
+        run: |
+          npm ci
+          npm test
+      - name: Compile TinyASR from the vendored Rust source
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup target add wasm32-unknown-unknown
+          npm run engine
+      - name: Build for the repository URL
+        run: npm run build -- --base /teleGaz/
+      - name: Check deployment paths and start WASM without model weights
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          grep -Fq 'src="/teleGaz/assets/' dist/index.html
+          cmp public/engine/telegaz.wasm dist/engine/telegaz.wasm
+          if find dist -type l -print | grep .; then
+            echo 'Unexpected symlink in the Pages artifact' >&2
+            exit 1
+          fi
+          if find dist -type f | grep -Ei '/(models|bench|checkpoint|exports|results|settings\.json)(/|$)|\.(tzf|tpar|onnx|safetensors|ckpt|bin|wav|mp3|opus|ogg|flac|srt|jsonl)(\.(gz|br|zip))?$'; then
+            echo 'Model, recording or private data in the Pages artifact' >&2
+            exit 1
+          fi
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          const bytes = readFileSync('dist/engine/telegaz.wasm')
+          const unexpected = () => assert.fail('Unexpected inference before loading weights')
+          const { instance } = await WebAssembly.instantiate(bytes, {
+            input: { copy: unexpected, progress: unexpected },
+          })
+          const api = instance.exports
+          assert.equal(typeof api.load, 'function')
+          assert.equal(api.run(0, 16000), 0)
+          assert.ok(api.output_len() > 0)
+          JS
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web/dist
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

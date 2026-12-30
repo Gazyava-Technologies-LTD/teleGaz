@@ -1394,7 +1394,9 @@ const MMLA_LANES: [(usize, usize); 4] = [(0, 0), (0, 1), (1, 0), (1, 1)];
 /// one the CPU lacks is ignored); INT8_DOT=0 is TINYASR_KERNEL=f32.
 pub fn path() -> Path {
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
-    return Path::Wasm;
+    // teleGaz Web can keep SIMD and skip activation quantization. This opt-in
+    // affects only wasm32 builds. The model file is still the same INT4.
+    return if cfg!(feature = "wasm-f32") { Path::F32 } else { Path::Wasm };
     #[cfg(all(target_arch = "aarch64", feature = "std"))]
     {
         static P: std::sync::OnceLock<Path> = std::sync::OnceLock::new();

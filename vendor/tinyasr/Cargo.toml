@@ -16,6 +16,8 @@ crate-type = ["rlib", "staticlib"]
 default = ["std"]
 std = []
 c-api = []
+# teleGaz Web can keep INT4 files and use SIMD with f32 activations.
+wasm-f32 = []
 
 [dependencies]
 

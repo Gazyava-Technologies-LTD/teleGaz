@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest"><b>Download</b></a>&emsp; / &emsp;
+  <a href="https://gazyava-technologies-ltd.github.io/teleGaz/"><b>Open Web</b></a>&emsp; / &emsp;
   <a href="#batch-transcription">Batch transcription</a>&emsp; / &emsp;
   <a href="#build-and-run">Build</a>&emsp; / &emsp;
   <a href="#model-catalog">Model catalog</a>&emsp; / &emsp;
@@ -14,6 +15,8 @@ Drop 20 recordings into **teleGaz**. Each opens in its own tab. Correct the firs
 Click a timestamp to replay a phrase. To compare TinyASR INT4 and FP32 on the same audio, choose **A/B**. The comparison view highlights words where the models disagree.
 
 The interface is in Russian. The desktop app uses Rust, GPUI and CPU inference. You choose the model downloads. Once installed, the speech engines process your recordings on your computer.
+
+**[Try teleGaz Web](https://gazyava-technologies-ltd.github.io/teleGaz/)** for Russian, English or Ukrainian. Click **Загрузить модель** to fetch TinyASR INT4 (about 36 MB), then drop files or record with your microphone. Speech recognition runs in a Rust WebAssembly worker in your browser. [Source, privacy and setup](web/README.md).
 
 ## Get started
 

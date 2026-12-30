@@ -1,0 +1,20 @@
+[package]
+name = "telegaz-web-engine"
+version = "1.2.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+description = "TinyASR transcription for the teleGaz browser worker"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tinyasr = { path = "../../vendor/tinyasr", features = ["wasm-f32"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = true
+strip = "symbols"
+panic = "abort"

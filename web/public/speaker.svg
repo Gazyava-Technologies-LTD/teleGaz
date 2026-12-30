@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <title>teleGaz</title>
+  <!-- Весь фон заполнен. Прозрачны только четыре внешних угла. -->
+  <defs>
+    <linearGradient id="bakelite" x1="0" y1="0" x2="0.5" y2="1">
+      <stop stop-color="#392321"/>
+      <stop offset="1" stop-color="#1b1519"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="#301f20"/>
+  <rect x="3" y="3" width="122" height="122" rx="23" fill="url(#bakelite)" stroke="#784537" stroke-width="2.3"/>
+  <!-- Диффузор, раструб и две звуковые волны читаются и в 16 px. -->
+  <path fill="#ff936d" d="M22 58 Q22 51 29 51 H44 L68 32.5 Q74 28 74 36 V92 Q74 100 68 95.5 L44 77 H29 Q22 77 22 70Z"/>
+  <path fill="none" stroke="#ff936d" stroke-width="7.5" stroke-linecap="round" d="M82 50 A19.8 19.8 0 0 1 82 78 M91 40 A32.5 32.5 0 0 1 91 88"/>
+</svg>

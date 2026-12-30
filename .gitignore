@@ -54,3 +54,10 @@ Thumbs.db
 *.mpga
 *.tmp
 /dist/
+
+# Web builds, browser dependencies and local model fixtures
+/web/node_modules/
+/web/dist/
+/web/public/engine/
+/web/public/models/
+/web/.vite/
