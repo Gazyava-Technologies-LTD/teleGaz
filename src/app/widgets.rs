@@ -145,20 +145,7 @@ impl Studio {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let t = self.colors();
-        let enabled = (!self.busy()
-            || matches!(
-                c,
-                Cmd::Cancel
-                    | Cmd::Close
-                    | Cmd::Min
-                    | Cmd::Max
-                    | Cmd::Themes
-                    | Cmd::ApplyTheme(_)
-                    | Cmd::Panel
-                    | Cmd::Palette
-            )
-            || (c == Cmd::Mic && self.recorder.is_some()))
-            && (!matches!(c, Cmd::Play | Cmd::Srt | Cmd::Save | Cmd::Copy) || self.rec().is_some());
+        let enabled = self.allowed(c);
         div()
             .id(SharedString::from(format!("{id}-{c:?}")))
             .flex()

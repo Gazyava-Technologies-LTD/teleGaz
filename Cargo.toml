@@ -1,6 +1,6 @@
 [package]
 name = "telegaz"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 default-run = "teleGaz"
 license = "AGPL-3.0-only"
@@ -28,6 +28,7 @@ hex = "0.4"
 gpui = {version="=0.3.0", optional=true}
 gpui_platform = {version="=0.3.0", optional=true, features=["x11","wayland","runtime_shaders"]}
 tempfile = "3.27"
+zip = { version = "9.10.1", default-features = false }
 telegaz-whisper = {path="whisper",optional=true}
 ureq = {version="3.6.0",optional=true}
 flate2 = {version="1",optional=true}

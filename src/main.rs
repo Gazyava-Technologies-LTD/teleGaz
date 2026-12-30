@@ -4,6 +4,9 @@
 mod app;
 mod arcade;
 mod audio;
+mod batch_export;
+#[cfg(test)]
+mod batch_smoke;
 mod cache;
 mod diff;
 mod download;
@@ -55,7 +58,7 @@ fn root() -> PathBuf {
     base.to_path_buf()
 }
 fn main() {
-    let start = std::env::args_os().nth(1);
+    let start = std::env::args_os().skip(1).collect::<Vec<_>>();
     gpui_platform::application().run(move |cx| {
         editor::install(cx);
         let bounds = Bounds::centered(None, size(px(940.), px(628.)), cx);

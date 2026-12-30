@@ -2,14 +2,20 @@
 //! панель прокручиваются независимо. Нижняя строка остаётся на экране.
 use super::{widgets::*, *};
 use Cmd::{
-    ApplyTheme, Beam, Cancel, Clear, Close, Copy, Demo, Folder, Lang, Max, Mic, Min, Model, Open,
-    Palette, Panel, Play, Report, Restore, Run, Save, Seek, Srt, Themes, Threads,
+    ApplyTheme, Beam, Cancel, Close, Copy, Demo, Folder, Lang, Max, Mic, Min, Model, Open, Palette,
+    Panel, Play, Report, Run, Save, Seek, Srt, Themes, Threads,
 };
 const MENU: &[(Cmd, &str, &str)] = &[
     (Cmd::Page(Page::Models), "Каталог моделей", ""),
     (Themes, "Выбрать тему", "Ctrl T"),
     (Cmd::Page(Page::Arcade), "Аркада / 42 игры", "Ctrl G"),
-    (Open, "Открыть файл", "Ctrl O"),
+    (Open, "Открыть файлы", "Ctrl O"),
+    (Cmd::NextTab(false), "Следующая вкладка", "Ctrl Tab"),
+    (Cmd::NextTab(true), "Предыдущая вкладка", "Ctrl Shift Tab"),
+    (Cmd::BatchFolder, "Все тексты в папку", "Ctrl Shift E"),
+    (Cmd::BatchZip, "Все тексты в ZIP", "Ctrl Alt E"),
+    (Cmd::CancelExport, "Отменить отложенный экспорт", ""),
+    (Cmd::PauseQueue, "Пауза или продолжение очереди", ""),
     (Mic, "Начать или завершить запись", "Ctrl R"),
     (Demo, "Распознать тестовую фразу", ""),
     (Run, "Повторить с текущими настройками", "Ctrl Enter"),
@@ -18,7 +24,11 @@ const MENU: &[(Cmd, &str, &str)] = &[
     (Srt, "Экспортировать субтитры SRT", ""),
     (Cmd::Wav, "Сохранить звук в WAV", "Ctrl Shift S"),
     (Cmd::Unload, "Выгрузить модели из памяти", ""),
-    (Cmd::Page(Page::History), "Журнал сеанса", "Ctrl H"),
+    (
+        Cmd::Page(Page::History),
+        "Журнал файлов и очередь",
+        "Ctrl H",
+    ),
     (Cmd::Page(Page::Bench), "Показать бенчмарк", ""),
     (Panel, "Показать или скрыть панель", "Ctrl B"),
     (Folder, "Показать исходный код", ""),
@@ -55,7 +65,7 @@ impl Studio {
             .child(self.tool(
                 Cmd::Page(Page::History),
                 HISTORY,
-                "Журнал сеанса / Ctrl+H",
+                "Все файлы и очередь / Ctrl+H",
                 cx,
             ))
             .child(
@@ -147,7 +157,7 @@ impl Studio {
         }
         let mut data = section().gap(px(3.)).child(
             row(28.)
-                .child(heading("Последний запуск"))
+                .child(heading("Текущая вкладка"))
                 .child(space())
                 .child(icon(GRAPH, t.accent, 14.)),
         );
@@ -298,18 +308,18 @@ impl Studio {
             .child(
                 section()
                     .child(row(21.).child(dim("Сеанс")).child(space()).child(
-                        mono(format!("{} / 8", self.history.len()), 12.).text_color(rgb(t.accent)),
+                        mono(format!("Файлов {}", self.files.len()), 12.).text_color(rgb(t.accent)),
                     ))
                     .child(
                         self.button(
                             "session",
                             Cmd::Page(Page::History),
-                            "Аудио хранится в памяти до выхода",
+                            "Все открытые записи / Ctrl+H",
                             cx,
                         )
                         .justify_start()
                         .child(icon(HISTORY, MUTE, 15.))
-                        .child("Журнал записей"),
+                        .child("Файлы и очередь"),
                     ),
             );
         col()
@@ -484,9 +494,13 @@ impl Studio {
             .gap(px(10.))
             .child(line)
             .child(
-                plain("Перетащите аудио или видео")
+                plain("Перетащите аудиофайлы")
                     .text_size(px(22.))
                     .font_weight(FontWeight::SEMIBOLD),
+            )
+            .child(
+                dim("Каждый файл откроется в своей вкладке. Сохраните все TXT в папку или ZIP.")
+                    .text_size(px(13.)),
             )
             .child(
                 dim("OGG   OPUS   WAV   MP3   FLAC   M4A   MP4")
@@ -497,7 +511,7 @@ impl Studio {
                 row(40.)
                     .mt(px(8.))
                     .gap(px(10.))
-                    .child(self.action("drop", Open, "Открыть файл", OPEN, "Ctrl O", cx))
+                    .child(self.action("drop", Open, "Открыть файлы", OPEN, "Ctrl O", cx))
                     .when(self.has_demo(), |d| {
                         d.child(
                             self.button("sample", Demo, "Распознать русскую фразу из FLEURS", cx)
@@ -527,6 +541,8 @@ impl Studio {
             return self.empty(cx);
         }
         let ed = self.editor.read(cx);
+        let count = ed.text().chars().count();
+        let scroll = ed.scroll_handle();
         col()
             .flex_1()
             .child(
@@ -534,16 +550,28 @@ impl Studio {
                     .px(px(16.))
                     .gap(px(9.))
                     .child(dim("Расшифровка"))
+                    .when_some(self.rec(), |d, r| {
+                        d.child(mono(r.label, 12.).text_color(rgb(self.colors().accent)))
+                    })
                     .child(space())
+                    .child(mono(format!("{count} зн."), 12.).text_color(rgb(MUTE)))
                     .child(
-                        mono(format!("{} зн.", ed.text().chars().count()), 12.)
-                            .text_color(rgb(MUTE)),
+                        self.button(
+                            "save-tab",
+                            Save,
+                            "Сохранить текст этой вкладки / Ctrl+S",
+                            cx,
+                        )
+                        .px(px(6.))
+                        .text_color(rgb(self.colors().accent))
+                        .child(icon(SAVE, self.colors().accent, 13.))
+                        .child("TXT"),
                     ),
             )
             .child(
                 div()
                     .id("editor")
-                    .track_scroll(&ed.scroll_handle())
+                    .track_scroll(&scroll)
                     .flex_1()
                     .min_h_0()
                     .px(px(16.))
@@ -597,7 +625,7 @@ impl Studio {
             )
             .child(
                 div()
-                    .id("segments")
+                    .id(("segments", self.active_id.unwrap_or_default()))
                     .overflow_y_scroll()
                     .flex_1()
                     .min_h_0()
@@ -645,7 +673,14 @@ impl Studio {
                     )
                     .child(
                         div()
-                            .id(("comparison", i))
+                            .id((
+                                if i == 0 {
+                                    "compare-int4"
+                                } else {
+                                    "compare-fp32"
+                                },
+                                entry.id,
+                            ))
                             .overflow_y_scroll()
                             .flex_1()
                             .min_h_0()
@@ -678,10 +713,20 @@ impl Studio {
                             .child(dim(format!("{} слов", r.text.words)))
                             .child(space())
                             .child(
-                                self.button("pick", Cmd::Result(i), "Открыть в редакторе", cx)
-                                    .px(px(7.))
-                                    .text_color(rgb(color))
-                                    .child("В редактор →"),
+                                self.button(
+                                    "pick",
+                                    Cmd::Result(i),
+                                    "Выбрать для редактора и экспорта TXT",
+                                    cx,
+                                )
+                                .px(px(7.))
+                                .text_color(rgb(color))
+                                .when(i == self.result, |d| d.bg(rgb(t.tint(18))))
+                                .child(if i == self.result {
+                                    "Выбран для TXT"
+                                } else {
+                                    "В редактор →"
+                                }),
                             ),
                     ),
             );
@@ -784,46 +829,6 @@ impl Studio {
             .flex_1()
             .child(div().id("bench").flex_1().overflow_y_scroll().child(list))
     }
-    fn history_view(&self, cx: &mut Context<Self>) -> Div {
-        let t = self.colors();
-        let mut list=col().p(px(17.)).gap(px(8.))
-         .child(row(32.).child(plain("Журнал сеанса").text_size(px(18.)).font_weight(FontWeight::SEMIBOLD)).child(space()).child(self.button("delete",Clear,"Удалить журнал из оперативной памяти",cx).px(px(6.)).text_color(rgb(CORAL)).child("Очистить")))
-         .child(div().text_color(rgb(MUTE)).child("Выберите запись, чтобы сохранить звук в WAV или текст в TXT. Несохранённые диктовки и правки остаются до выхода."));
-        for (i, e) in self.history.iter().enumerate() {
-            list = list.child(
-                self.button("item", Restore(i), "Открыть в редакторе", cx)
-                    .w_full()
-                    .h(px(48.))
-                    .border_b_1()
-                    .border_color(rgb(t.line))
-                    .px(px(7.))
-                    .gap(px(12.))
-                    .child(mono(stamp(e.clip.duration()), 14.).text_color(rgb(t.accent)))
-                    .child(plain(e.clip.name.clone()).min_w_0().truncate())
-                    .child(space())
-                    .child(dim(format!(
-                        "{} / beam {} / {}",
-                        e.language.to_uppercase(),
-                        e.beam,
-                        e.results
-                            .iter()
-                            .map(|r| r.label)
-                            .collect::<Vec<_>>()
-                            .join(" / ")
-                    ))),
-            );
-        }
-        if self.history.is_empty() {
-            list = list.child(
-                row(90.)
-                    .justify_center()
-                    .child(dim("Ваши расшифровки появятся здесь")),
-            );
-        }
-        col()
-            .flex_1()
-            .child(div().id("history").flex_1().overflow_y_scroll().child(list))
-    }
     fn controls(&self, cx: &mut Context<Self>) -> Div {
         let t = self.colors();
         let mic = self.recorder.is_some();
@@ -848,7 +853,18 @@ impl Studio {
             }));
             d = d
                 .child(pulse)
-                .child(mono(self.progress_title(), 12.).max_w(px(174.)).truncate())
+                .child(
+                    mono(
+                        if self.transfer.is_some() {
+                            self.progress_title()
+                        } else {
+                            self.execution_title()
+                        },
+                        12.,
+                    )
+                    .max_w(px(192.))
+                    .truncate(),
+                )
                 .child(mono(format!("{n}%"), 13.).opacity(0.82 + beat * 0.17))
                 .child(
                     div().flex_1().h(px(4.)).bg(rgb(t.line)).child(
@@ -862,10 +878,10 @@ impl Studio {
         } else {
             d = d
                 .child(
-                    self.button("open", Open, "Открыть файл / Ctrl+O", cx)
+                    self.button("open", Open, "Открыть файлы / Ctrl+O", cx)
                         .px(px(5.))
                         .child(icon(OPEN, MUTE, 16.))
-                        .child("Файл"),
+                        .child("Файлы"),
                 )
                 .child(
                     self.button("srt", Srt, "Экспортировать исходные субтитры", cx)
@@ -916,6 +932,22 @@ impl Studio {
         }
         let command = if ev.keystroke.modifiers.control {
             match key {
+                "tab" => Cmd::NextTab(ev.keystroke.modifiers.shift),
+                // На вкладке моделей и в аркаде аудиофайл скрыт. Не даём
+                // Ctrl+W неожиданно закрыть запись за спиной пользователя.
+                "w" if !self.menu
+                    && matches!(
+                        self.page,
+                        Page::Text | Page::Timeline | Page::Compare | Page::History
+                    ) =>
+                {
+                    let Some(id) = self.active_id else {
+                        return;
+                    };
+                    Cmd::CloseTab(id)
+                }
+                "e" if ev.keystroke.modifiers.alt => Cmd::BatchZip,
+                "e" if ev.keystroke.modifiers.shift => Cmd::BatchFolder,
                 "o" => Open,
                 "s" if ev.keystroke.modifiers.shift => Cmd::Wav,
                 "s" => Save,
@@ -1127,6 +1159,13 @@ impl Render for Studio {
         let side = self.panel && width >= 765. && self.page != Page::Arcade;
         let overlay = width < 765. && self.narrow_panel && self.page != Page::Arcade;
         let height = f32::from(w.viewport_size().height);
+        let workspace = matches!(self.page, Page::Text | Page::Timeline | Page::Compare);
+        let show_files = !self.files.is_empty() && (workspace || self.page == Page::History);
+        let placeholder = if workspace && self.recorder.is_none() {
+            self.pending_tab(cx)
+        } else {
+            None
+        };
         let mut body = col().flex_1().bg(rgb(t.bg));
         if (self.active().is_some() || self.recorder.is_some())
             && matches!(self.page, Page::Text | Page::Timeline | Page::Compare)
@@ -1134,7 +1173,7 @@ impl Render for Studio {
             body = body.child(self.wave(cx));
         }
         body = body
-            .child(match self.page {
+            .child(placeholder.unwrap_or_else(|| match self.page {
                 Page::Text => self.transcript(cx),
                 Page::Timeline => self.timeline(cx),
                 Page::Compare => self.comparison(cx),
@@ -1142,7 +1181,7 @@ impl Render for Studio {
                 Page::History => self.history_view(cx),
                 Page::Models => self.store_page(cx),
                 Page::Arcade => self.playroom(width, height, cx),
-            })
+            }))
             .when(self.page != Page::Arcade || self.busy(), |d| {
                 d.child(self.controls(cx))
             });
@@ -1156,7 +1195,7 @@ impl Render for Studio {
             .child(
                 plain(
                     if self.page == Page::Arcade && !self.busy() && self.preview.is_none() {
-                        "teleGaz 1.1   /   Аркада".to_owned()
+                        "teleGaz 1.2.0   /   Аркада".to_owned()
                     } else {
                         self.status.clone()
                     },
@@ -1189,16 +1228,20 @@ impl Render for Studio {
             .text_size(px(13.))
             .line_height(px(18.))
             .on_key_down(cx.listener(Self::key))
-            .on_drop(cx.listener(|s, paths: &ExternalPaths, _, cx| {
-                if paths.paths().len() == 1 {
-                    s.start(Input::File(paths.paths()[0].clone()), cx)
-                } else {
-                    s.status = "Перетащите один файл".into();
-                    cx.notify();
+            .on_drop(cx.listener(|s, paths: &ExternalPaths, w, cx| {
+                if !paths.paths().is_empty() {
+                    // При замене редактора старое поле ввода уходит из дерева.
+                    // Фокус возвращаем окну, чтобы Ctrl+Tab работал сразу.
+                    s.focus.focus(w, cx);
+                    s.open_files(paths.paths().to_vec(), cx);
                 }
             }))
             .child(self.chrome(cx))
             .child(self.tabs(width > 780., cx))
+            .when(show_files, |d| {
+                d.when(workspace, |c| c.child(self.file_strip(width, cx)))
+                    .child(self.queue_bar(width, cx))
+            })
             .child(
                 div()
                     .flex()
@@ -1212,7 +1255,11 @@ impl Render for Studio {
                 d.child(
                     div()
                         .absolute()
-                        .top(px(68.))
+                        .top(px(if show_files {
+                            if workspace { 137. } else { 102. }
+                        } else {
+                            68.
+                        }))
                         .bottom(px(25.))
                         .right_0()
                         .flex()

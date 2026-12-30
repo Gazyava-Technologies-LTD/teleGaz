@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     tags: ['v*.*.*']
+    paths-ignore: ['web/**', '.github/workflows/web.yml', 'README.md', '.gitignore']
   workflow_dispatch:
 
 permissions:
@@ -132,6 +133,7 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
           key: deps-${{ matrix.triple }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock','whisper/Cargo.lock') }}
+          restore-keys: deps-${{ matrix.triple }}-${{ steps.rust.outputs.version }}-
       - name: Build and test without weights
         shell: bash
         run: |

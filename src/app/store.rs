@@ -98,6 +98,7 @@ impl Studio {
                         }
                         s.status = format!("Установлено / {}", s.mode.label());
                         s.preferences();
+                        s.advance(cx);
                     }
                     Ok(()) => s.status = "Не удалось проверить результат загрузки".into(),
                     Err(err) => s.status = err,
@@ -295,28 +296,41 @@ impl Studio {
                     .child(space())
                     .child(dim("Загрузка только по кнопке")),
             )
-            .when_some(self.pending_file.as_ref(), |d, path| {
-                let name = path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_string();
-                d.child(
-                    row(43.)
-                        .gap(px(10.))
-                        .px(px(10.))
-                        .bg(rgb(t.select))
-                        .child(plain(name).min_w_0().flex_1().truncate())
-                        .when(available(self.mode), |r| {
-                            r.child(self.action("queued", Cmd::Run, "Распознать", PLAY, "", cx))
-                        })
-                        .child(
-                            self.button("forget", Cmd::ForgetFile, "Убрать файл из очереди", cx)
+            .when_some(
+                self.files
+                    .iter()
+                    .find(|f| matches!(f.state, TabState::Queued)),
+                |d, tab| {
+                    let name = format!(
+                        "В очереди {}  /  {}",
+                        self.files
+                            .iter()
+                            .filter(|f| matches!(f.state, TabState::Queued))
+                            .count(),
+                        tab.name
+                    );
+                    d.child(
+                        row(43.)
+                            .gap(px(10.))
+                            .px(px(10.))
+                            .bg(rgb(t.select))
+                            .child(plain(name).min_w_0().flex_1().truncate())
+                            .when(available(self.mode), |r| {
+                                r.child(self.action("queued", Cmd::Run, "Распознать", PLAY, "", cx))
+                            })
+                            .child(
+                                self.button(
+                                    "forget",
+                                    Cmd::ForgetFile,
+                                    "Убрать ожидающие файлы из очереди",
+                                    cx,
+                                )
                                 .px(px(7.))
                                 .child("Убрать"),
-                        ),
-                )
-            })
+                            ),
+                    )
+                },
+            )
             .child(title("Telegram / TinyASR"))
             .child(self.model_row(
                 Mode::Full,

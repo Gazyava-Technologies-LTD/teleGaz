@@ -36,6 +36,7 @@ The [app manifest](Cargo.toml) and [adapter manifest](whisper/Cargo.toml) list t
 | gpui, gpui_platform, cpal, hound, tokenizers | Apache-2.0 |
 | [Symphonia 0.5.5 and its codecs](https://github.com/pdeljanov/Symphonia/tree/6d533f26150953a882a6a111ebd13f0abf7129d5) | [MPL-2.0](licenses/MPL-2.0.txt) |
 | ogg | [BSD-3-Clause](licenses/ogg-BSD-3-Clause.txt) |
+| zip | MIT |
 | embed-resource | [MIT](licenses/embed-resource-MIT.txt) |
 | raw-window-handle | MIT or Apache-2.0 or Zlib |
 | candle-core, candle-nn, candle-transformers, flate2, hex, opus-decoder, resvg, serde, serde_json, sha1, sha2, tempfile, ureq, windows-sys | MIT or Apache-2.0 |

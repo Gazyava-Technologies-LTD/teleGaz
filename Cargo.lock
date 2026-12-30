@@ -5854,7 +5854,7 @@ dependencies = [
 
 [[package]]
 name = "telegaz"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "cpal",
  "embed-resource",
@@ -5877,6 +5877,7 @@ dependencies = [
  "tinyasr",
  "ureq",
  "windows-sys 0.61.2",
+ "zip",
 ]
 
 [[package]]

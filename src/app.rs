@@ -1,6 +1,11 @@
 //! Здесь живёт состояние окна, а внешний вид вынесен в app/ui.rs.
 //! Все клики и сочетания клавиш приводят к одной и той же команде Cmd.
+mod batch;
+mod file_tabs;
 mod playroom;
+use batch::{AudioTab, TabState};
+mod export_ui;
+use export_ui::ExportPlan;
 mod store;
 mod ui;
 mod widgets;
@@ -46,6 +51,14 @@ enum Page {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cmd {
     Open,
+    SelectTab(usize),
+    CloseTab(usize),
+    RetryTab(usize),
+    NextTab(bool),
+    PauseQueue,
+    BatchFolder,
+    BatchZip,
+    CancelExport,
     Demo,
     Mic,
     Run,
@@ -78,7 +91,6 @@ enum Cmd {
     ForgetFile,
     Play,
     Seek(usize),
-    Restore(usize),
     Clear,
     ConfirmClear,
     ConfirmClose,
@@ -86,7 +98,8 @@ enum Cmd {
 }
 
 /// Всё, что относится к текущему окну. Готовые записи хранятся только в ОЗУ.
-/// В журнале не более 8 сеансов, крупные записи освобождаем раньше.
+/// Файлы получают устойчивый ID. Объём декодированного звука регулируется
+/// отдельно от числа открытых текстов и не ограничивает размер очереди.
 pub struct Studio {
     focus: FocusHandle,
     editor: Entity<Editor>,
@@ -104,6 +117,16 @@ pub struct Studio {
     threads: usize,
     beam: usize,
     history: Vec<Entry>,
+    files: Vec<AudioTab>,
+    active_id: Option<usize>,
+    running_id: Option<usize>,
+    paused: bool,
+    exporting: bool,
+    pending_export: Option<ExportPlan>,
+    // Каждой паре (запись, модель) принадлежит свой редактор с историей отмены.
+    editors: std::collections::HashMap<(usize, usize), Entity<Editor>>,
+    // При повторном запросе звука не проигрываем запоздалый результат.
+    sound_request: usize,
     cache: crate::cache::Cache,
     next_id: usize,
     mic_notice: Option<String>,
@@ -120,7 +143,6 @@ pub struct Studio {
     ticket: Option<&'static str>,
     // До подтверждения загрузки выбранный режим и язык остаются рабочими.
     pending_pair: bool,
-    pending_file: Option<PathBuf>,
     transfer: Option<store::Transfer>,
     ticker_running: bool,
     stats: Value,
@@ -130,7 +152,7 @@ pub struct Studio {
     preview: Option<(usize, String, bool)>,
 }
 impl Studio {
-    pub fn new(arg: Option<std::ffi::OsString>, w: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(args: Vec<std::ffi::OsString>, w: &mut Window, cx: &mut Context<Self>) -> Self {
         let dir = crate::root();
         let read = |name: &str| {
             fs::read(dir.join(name))
@@ -157,7 +179,14 @@ impl Studio {
             source: download::Source::HuggingFace,
             ticket: None,
             pending_pair: false,
-            pending_file: None,
+            files: vec![],
+            active_id: None,
+            running_id: None,
+            paused: false,
+            exporting: false,
+            pending_export: None,
+            editors: Default::default(),
+            sound_request: 0,
             transfer: None,
             ticker_running: false,
             editor: cx.new(Editor::new),
@@ -193,7 +222,7 @@ impl Studio {
             cache: Default::default(),
             next_id: 0,
             mic_notice: None,
-            selected: 0,
+            selected: usize::MAX,
             result: 0,
             status: "Готово к работе".into(),
             progress: None,
@@ -248,7 +277,7 @@ impl Studio {
         // Редактор сам перерисовывает текст. Родителю тоже нужен сигнал,
         // чтобы обновить счётчик символов и доступность копирования.
         cx.observe(&s.editor, |_, _, cx| cx.notify()).detach();
-        if let Some(arg) = arg {
+        if let Some(arg) = args.first() {
             if arg == "--demo" {
                 s.mode = Mode::Both;
                 s.demo(cx);
@@ -261,7 +290,7 @@ impl Studio {
             } else if arg.to_string_lossy().starts_with("--") {
                 s.status = "Неизвестная или недоступная команда".into();
             } else {
-                s.start(Input::File(arg.into()), cx);
+                s.open_files(args.into_iter().map(PathBuf::from).collect(), cx);
             }
         }
         s
@@ -298,7 +327,9 @@ impl Studio {
         self.progress.is_some() || self.recorder.is_some()
     }
     fn active(&self) -> Option<&Entry> {
-        self.history.get(self.selected)
+        self.history
+            .get(self.selected)
+            .filter(|e| self.active_id == Some(e.id))
     }
     fn rec(&self) -> Option<&Recognition> {
         self.active()?.results.get(self.result)
@@ -321,136 +352,23 @@ impl Studio {
             self.mode = Mode::Full;
         }
         self.language = "ru";
-        self.start(Input::File(crate::root().join("bench/fleurs/0007.wav")), cx)
+        self.open_files(vec![crate::root().join("bench/fleurs/0007.wav")], cx)
     }
     fn stop_sound(&mut self) {
+        self.sound_request = self.sound_request.wrapping_add(1);
         self.player = None;
         self.position = 0.;
     }
     fn remember(&mut self, cx: &App) {
-        if let Some(clip) = self.history.get_mut(self.selected) {
+        if let Some(clip) = self.history.get_mut(self.selected)
+            && self.active_id == Some(clip.id)
+            && self.result < clip.results.len()
+        {
             let text = self.editor.read(cx).text();
             clip.chosen = self.result;
             let row = &mut clip.results[self.result];
             row.edited = (text != row.text.text).then(|| text.to_string());
         }
-    }
-    fn restore(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.remember(cx);
-        if index >= self.history.len() {
-            return;
-        }
-        self.selected = index;
-        let clip = &self.history[index];
-        self.result = clip.chosen;
-        let value = clip.results[self.result].display().to_string();
-        self.editor.update(cx, |v, cx| v.set_text(value, cx));
-        self.page = Page::Text;
-    }
-    fn start(&mut self, input: Input, cx: &mut Context<Self>) {
-        if self.busy() {
-            return;
-        }
-        if !self.model_ready(self.mode, cx) {
-            // До установки не читаем содержимое и сохраняем путь только в памяти.
-            if let Input::File(path) = input {
-                self.pending_file = Some(path);
-            }
-            return;
-        }
-        self.pending_file = None;
-        self.narrow_panel = false;
-        self.preview = None;
-        self.stop_sound();
-        self.ticket = None;
-        let progress = Arc::new(AtomicUsize::new(0));
-        self.status = "Подготовка звука и модели…".into();
-        self.progress = Some(progress.clone());
-        self.started = Instant::now();
-        self.next_id += 1;
-        let mut cache = std::mem::take(&mut self.cache);
-        let job = Job {
-            id: self.next_id,
-            input,
-            mode: self.mode,
-            lang: self.language,
-            beam: self.beam,
-            threads: self.threads,
-            status: progress.clone(),
-        };
-        self.ticker(cx);
-        // Декодер работает вне потока GPUI. Закрытое окно не удерживается задачей.
-        let task = cx.background_spawn(async move {
-            let outcome = job.run(&mut cache);
-            (outcome, cache)
-        });
-        cx.spawn(async move |this, cx| {
-            let (done, cache) = task.await;
-            let _ = this.update(cx, |s, cx| {
-                s.progress = None;
-                s.cache = cache;
-                if progress.load(Ordering::Relaxed) == CANCEL {
-                    s.status = "Остановлено".into();
-                } else {
-                    match done {
-                        Err(e) => s.status = e,
-                        Ok(entry) => {
-                            s.remember(cx);
-                            s.result = entry.results.len() - 1;
-                            let value = entry.results[s.result].text.text.clone();
-                            s.page = if entry.results.len() == 2 {
-                                Page::Compare
-                            } else {
-                                Page::Text
-                            };
-                            s.status = if value.trim().is_empty() {
-                                "Речь не найдена. Проверьте язык и громкость.".into()
-                            } else {
-                                "Распознавание завершено".into()
-                            };
-                            s.editor.update(cx, |ed, cx| ed.set_text(value, cx));
-                            // Только что созданная запись имела пустой результат.
-                            // Заменяем заглушку, сохраняя любые уже внесённые правки.
-                            if s.history.first().is_some_and(|e| {
-                                e.id.checked_add(1) == Some(entry.id)
-                                    && e.results[0].label == "Микрофон"
-                                    && Arc::ptr_eq(&e.clip.samples, &entry.clip.samples)
-                                    && !e.results.iter().any(Recognition::dirty)
-                            }) {
-                                s.history.remove(0);
-                            }
-                            s.history.insert(0, entry);
-                            s.selected = 0;
-                            // 30 минут моно при 16 кГц занимают около 110 МиБ.
-                            while s.history.len() > 1
-                                && (s.history.len() > 8
-                                    || s.history
-                                        .iter()
-                                        .map(|e| e.clip.samples.len())
-                                        .sum::<usize>()
-                                        > 28_800_000)
-                            {
-                                // Никогда не вытесняем несохранённый ручной черновик.
-                                if let Some(i) = (1..s.history.len())
-                                    .rev()
-                                    .find(|&i| !s.history[i].unsaved())
-                                {
-                                    s.history.remove(i);
-                                } else {
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-                if let Some(msg) = s.mic_notice.take() {
-                    s.status = format!("{msg} Сохраните WAV из журнала.");
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
     }
     /// Таймер существует только пока что-то движется — в простое нет цикла рендеринга.
     fn ticker(&mut self, cx: &mut Context<Self>) {
@@ -494,14 +412,12 @@ impl Studio {
         let task = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
-            multiple: false,
+            multiple: true,
             prompt: Some("Открыть аудио или видео".into()),
         });
         cx.spawn(async move |view, cx| {
-            if let Ok(Ok(Some(mut items))) = task.await
-                && let Some(path) = items.pop()
-            {
-                let _ = view.update(cx, |s, cx| s.start(Input::File(path), cx));
+            if let Ok(Ok(Some(items))) = task.await {
+                let _ = view.update(cx, |s, cx| s.open_files(items, cx));
             }
         })
         .detach();
@@ -538,6 +454,11 @@ impl Studio {
         }
         let audio = entry.clip.samples.clone();
         let recording = entry.clip.recording.clone();
+        let origin = self
+            .files
+            .iter()
+            .find(|f| f.id == run_id)
+            .and_then(|f| f.path.clone());
         let folder = crate::root().join("exports");
         if fs::create_dir_all(&folder).is_err() {
             self.status = "Папка экспорта недоступна".into();
@@ -576,7 +497,15 @@ impl Studio {
             let Ok(task) = view.update(cx, |_, cx| {
                 cx.background_spawn(async move {
                     let result = if kind == Cmd::Wav {
-                        crate::exports::write_wav(&path, &audio, replace)
+                        if audio.is_empty() {
+                            origin
+                                .as_deref()
+                                .ok_or_else(|| "Звук недоступен".to_string())
+                                .and_then(|p| crate::audio::load(p, || true))
+                                .and_then(|pcm| crate::exports::write_wav(&path, &pcm, replace))
+                        } else {
+                            crate::exports::write_wav(&path, &audio, replace)
+                        }
                     } else {
                         crate::exports::write_text(&path, &text, replace)
                     };
@@ -620,22 +549,8 @@ impl Studio {
                     self.remember(cx);
                     let mut clip = Clip::new("Запись с микрофона".into(), pcm);
                     clip.recording = Some(Arc::new(std::sync::atomic::AtomicBool::new(false)));
-                    // Независимый идентификатор нужен даже если пользователь редактирует
-                    // пустую запись до завершения фоновой задачи.
-                    self.next_id += 1;
-                    let id = self.next_id;
-                    self.history
-                        .insert(0, Entry::recording(id, clip.clone(), self.language));
-                    self.selected = 0;
-                    self.result = 0;
-                    self.editor
-                        .update(cx, |v, cx| v.set_text(String::new(), cx));
-                    if store::available(self.mode) {
-                        self.mic_notice = warning;
-                        self.start(Input::Ready(clip), cx);
-                    } else {
-                        self.status="Модель недоступна. Запись в журнале, сохраните WAV или запустите снова.".into()
-                    }
+                    self.mic_notice = warning;
+                    self.add_recording(clip, cx);
                 }
                 Err(e) => self.status = e,
             }
@@ -666,11 +581,23 @@ impl Studio {
     }
     fn guard(&mut self, close: bool, w: &mut Window, cx: &mut Context<Self>) {
         self.remember(cx);
-        if self.history.iter().any(Entry::unsaved) || self.busy() {
+        if self.exporting {
+            self.status = "Дождитесь сохранения файлов".into();
+            cx.notify();
+            return;
+        }
+        if self.history.iter().any(Entry::unsaved)
+            || self.busy()
+            || self.pending_export.is_some()
+            || self
+                .files
+                .iter()
+                .any(|f| matches!(f.state, TabState::Queued))
+        {
             let q = w.prompt(
                 PromptLevel::Warning,
                 "Прервать работу и потерять несохранённые изменения?",
-                Some("Перед выходом сохраните правки в TXT и нужные записи микрофона в WAV."),
+                Some("Несохранённые правки, очередь и запланированный экспорт будут потеряны. Сохраните нужные записи микрофона в WAV."),
                 &["Вернуться", "Продолжить"],
                 cx,
             );
@@ -705,7 +632,10 @@ impl Studio {
     fn handle(&mut self, c: Cmd, w: &mut Window, cx: &mut Context<Self>) {
         use Cmd::*;
         if self.page == crate::app::Page::Arcade
-            && matches!(c, Page(_) | Open | Mic | Demo | Run | Clear | Restore(_))
+            && matches!(
+                c,
+                Page(_) | Open | Mic | Demo | Run | Clear | NextTab(_) | SelectTab(_)
+            )
         {
             self.preview = None;
             if self.arcade.ticking() {
@@ -715,31 +645,38 @@ impl Studio {
         if !matches!(c, Palette | Themes) {
             self.menu = false;
         }
-        if self.busy()
-            && !matches!(
-                c,
-                Cancel
-                    | Close
-                    | ConfirmClose
-                    | Min
-                    | Max
-                    | Themes
-                    | ApplyTheme(_)
-                    | Panel
-                    | Palette
-            )
-            && !(c == Mic && self.recorder.is_some())
-        {
+        if !self.allowed(c) {
             return;
         }
-        if (matches!(c, Open | Run) || (c == Mic && self.recorder.is_none()))
-            && !self.model_ready(self.mode, cx)
-        {
+        if matches!(
+            c,
+            SelectTab(_) | CloseTab(_) | NextTab(_) | Result(_) | RetryTab(_)
+        ) {
+            self.focus.focus(w, cx);
+        }
+        if (c == Mic && self.recorder.is_none()) && !self.model_ready(self.mode, cx) {
             return;
         }
         match c {
             Game(command) => self.game_cmd(command, cx),
-            Open => self.choose(cx),
+            Open => {
+                self.focus.focus(w, cx);
+                self.choose(cx)
+            }
+            SelectTab(id) => self.select_tab(id, cx),
+            CloseTab(id) => self.close_tab(id, w, cx),
+            RetryTab(id) => self.retry_tab(id, cx),
+            NextTab(backwards) => self.cycle_tab(backwards, cx),
+            PauseQueue => {
+                self.paused = !self.paused;
+                if self.paused {
+                    self.status = "Очередь остановится после текущего файла".into()
+                } else {
+                    self.advance(cx)
+                }
+            }
+            BatchFolder | BatchZip => self.choose_export(c == BatchZip, w, cx),
+            CancelExport => self.cancel_export(),
             Demo => self.demo(cx),
             Mic => self.mic(cx),
             Cancel => {
@@ -749,13 +686,8 @@ impl Studio {
                 }
             }
             Run => {
-                if let Some(path) = self.pending_file.take() {
-                    self.start(Input::File(path), cx)
-                } else if let Some(e) = self.active() {
-                    self.start(Input::Ready(e.clip.clone()), cx)
-                } else {
-                    self.choose(cx)
-                }
+                self.focus.focus(w, cx);
+                self.run_active(cx)
             }
             Copy => {
                 let text = self.editor.read(cx).text().to_string();
@@ -818,6 +750,11 @@ impl Studio {
                 return;
             }
             ConfirmClose => {
+                if self.exporting {
+                    self.status = "Дождитесь сохранения файлов".into();
+                    cx.notify();
+                    return;
+                }
                 if let Some(token) = &self.progress {
                     token.store(CANCEL, Ordering::Relaxed);
                 }
@@ -844,6 +781,7 @@ impl Studio {
                     self.language = languages(m)[0];
                 }
                 self.status = format!("Выбрано  {} / {}", m.label(), self.language.to_uppercase());
+                self.advance(cx);
             }
             Source(source) => {
                 self.source = source;
@@ -869,7 +807,7 @@ impl Studio {
                     "Выберите модель, чтобы начать".into()
                 };
             }
-            ForgetFile => self.pending_file = None,
+            ForgetFile => self.forget_waiting(cx),
             Lang(l) => self.language = l,
             Threads(n) => self.threads = n,
             Beam(n) => self.beam = n,
@@ -881,44 +819,39 @@ impl Studio {
             }
             Result(i) => {
                 self.remember(cx);
-                if let Some(e) = self.active()
-                    && let Some(result) = e.results.get(i)
+                if let Some(entry) = self.history.get_mut(self.selected)
+                    && i < entry.results.len()
                 {
-                    if i != self.result {
-                        let text = result.display().to_owned();
-                        self.result = i;
-                        self.editor.update(cx, |ed, cx| ed.set_text(text, cx));
-                    }
+                    entry.chosen = i;
+                    let id = entry.id;
+                    self.bind_editor(id, cx);
                     self.page = crate::app::Page::Text;
                 }
-            }
-            Restore(i) => {
-                self.stop_sound();
-                self.restore(i, cx);
             }
             Play => {
                 if self.player.is_some() {
                     self.player = None;
-                } else if let Some(e) = self.active() {
-                    self.play(e.clip.samples.clone(), self.position, cx);
+                } else {
+                    self.play_active(self.position, cx);
                 }
             }
             Seek(i) => {
-                if let (Some(e), Some(seg)) = (
-                    self.active(),
-                    self.rec().and_then(|r| r.text.segments.get(i)),
-                ) {
-                    self.play(e.clip.samples.clone(), seg.start, cx);
+                if let Some(seg) = self.rec().and_then(|r| r.text.segments.get(i)) {
+                    self.play_active(seg.start, cx);
                 }
             }
             ConfirmClear => {
                 self.stop_sound();
-                self.editor
-                    .update(cx, |ed, cx| ed.set_text(String::new(), cx));
+                self.editor = cx.new(Editor::new);
                 self.history.clear();
                 self.preview = None;
                 self.cache = Default::default();
-                self.pending_file = None;
+                self.files.clear();
+                self.editors.clear();
+                self.active_id = None;
+                self.selected = usize::MAX;
+                self.paused = false;
+                self.pending_export = None;
                 self.page = crate::app::Page::Text;
                 self.status = "Журнал сеанса очищен".into();
             }

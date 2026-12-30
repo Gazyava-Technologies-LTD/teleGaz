@@ -1,25 +1,36 @@
-## 42 games and faster TinyASR comparisons
+## Batch transcription, file tabs and ZIP export
 
-**Ctrl+G** opens the arcade. Find a safe route through the minefield, pilot the snake or spin **Газовый автомат** for one of eight transcript tools. Try a tool on a sample or preview the result on your own words. Your transcript stays intact. The [game guide](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/v1.1.0/docs/ARCADE.md) is in Russian.
+Drop 20 recordings into teleGaz, choose **ZIP** and pick a destination. Each recording gets a separate tab. Edit the first transcript while the next file runs. When the batch finishes, teleGaz writes one UTF-8 text file per successful recording into the archive.
 
-- **Faster repeat runs.** TinyASR keeps the last set of recognizers ready. In A/B mode, both models can share the CPU budget and run together. Use **Ctrl+K → Выгрузить модели из памяти** to release the cache.
-- **Safer recording.** Stop a recording even when a model is unavailable. Save its audio with **Ctrl+Shift+S** and retry transcription later. TXT, SRT and WAV exports use a temporary file before committing the result.
-- **More room in small windows.** Press **Ctrl+B** for the settings panel.
+| Save | Button | Shortcut |
+| --- | --- | --- |
+| The current transcript | **TXT** | Ctrl+S |
+| Separate text files in a folder | **Все TXT** | Ctrl+Shift+E |
+| One archive containing the text files | **ZIP** | Ctrl+Alt+E |
 
-In two separate CPU experiments we measured 37.4% less elapsed time with reused recognizers and 26.8% less with concurrent A/B. The [timings, sample sizes and limitations](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/v1.1.0/docs/PERFORMANCE.md) cover one Ryzen desktop.
+- **Switch tabs** with Ctrl+Tab and Ctrl+Shift+Tab. Use Ctrl+W to close a tab or Ctrl+H to see the full queue.
+- **Pause after the current file** with **Пауза**. Click **Продолжить** to resume. A failed file leaves the rest of the queue running.
+- **Choose the destination early.** The export includes tabs open when you request it. Closed and failed tabs are skipped. The app captures edits and each tab’s A/B selection when writing begins.
+- **Keep the original names.** Two recordings called `interview.wav` and `interview.ogg` produce `interview.txt` and `interview (2).txt`. Folder export preserves existing files. ZIP replacement requires confirmation.
+
+### Что нового в 1.2.0
+
+Перетащи записи в окно или выдели несколько файлов через **Ctrl+O**. Каждая запись откроется в своей вкладке. **Ctrl+H** покажет всю очередь. Если файл не удалось обработать, открой его вкладку и нажми **Повторить**.
+
+Нажми **Все TXT** для сохранения в папку или **ZIP** для одного архива. Место можно выбрать заранее. В режиме **A/B** проверь отметку **Выбран для TXT** на странице **Сравнить**. Оставь программу открытой до сообщения о сохранении.
 
 ### Portable downloads · x64 and ARM64
 
-Choose the archive for your processor and check it against `SHA256SUMS.txt` before extracting. All six builds run without an installer. Download speech models from the app when you need them.
+Choose the archive for your processor and check it against [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/SHA256SUMS.txt) before extracting. All six builds run without an installer. Download speech models from the app when you need them.
 
 | System | Processor | Archive |
 | --- | --- | --- |
-| Windows | Intel or AMD x64 | `teleGaz-1.1.0-Windows-x64.zip` |
-| Windows 11 on Arm | ARM64 | `teleGaz-1.1.0-Windows-arm64.zip` |
-| macOS | Intel | `teleGaz-1.1.0-macOS-x64.zip` |
-| macOS | Apple silicon | `teleGaz-1.1.0-macOS-arm64.zip` |
-| Linux | x64 (`x86_64`) | `teleGaz-1.1.0-Linux-x64.tar.gz` |
-| Linux | ARM64 (`aarch64`) | `teleGaz-1.1.0-Linux-arm64.tar.gz` |
+| Windows | Intel or AMD x64 | [teleGaz-1.2.0-Windows-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-x64.zip) |
+| Windows 11 on Arm | ARM64 | [teleGaz-1.2.0-Windows-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-arm64.zip) |
+| macOS | Intel | [teleGaz-1.2.0-macOS-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-x64.zip) |
+| macOS | Apple silicon | [teleGaz-1.2.0-macOS-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-arm64.zip) |
+| Linux | x64 (`x86_64`) | [teleGaz-1.2.0-Linux-x64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-x64.tar.gz) |
+| Linux | ARM64 (`aarch64`) | [teleGaz-1.2.0-Linux-arm64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-arm64.tar.gz) |
 
 - **Windows** — Extract to a writable folder and run `teleGaz.exe`. The executable is unsigned.
 - **macOS** — Extract and open `teleGaz.app`. Its ad hoc signature has no Apple notarization. macOS may block the first launch.
@@ -27,6 +38,6 @@ Choose the archive for your processor and check it against `SHA256SUMS.txt` befo
 
 For an existing Windows or Linux setup, keep your models and settings and replace just the executable while the app is closed.
 
-**Первый запуск.** Откройте **Модели → TinyASR INT4 → Скачать → Начать загрузку**. Затем перетащите запись в окно. Для аркады модели не нужны.
+**Первый запуск.** Открой **Модели → TinyASR INT4 → Скачать → Начать загрузку**. Затем перетащи записи в окно.
 
-[Русское руководство](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/v1.1.0/docs/RU.md) · [Source and build instructions](https://github.com/Gazyava-Technologies-LTD/teleGaz/tree/v1.1.0) · [Third-party notices](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/v1.1.0/THIRD_PARTY.md)
+[Русское руководство](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/v1.2.0/docs/RU.md) · [Source and build instructions](https://github.com/Gazyava-Technologies-LTD/teleGaz/tree/v1.2.0) · [Third-party notices](https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/v1.2.0/THIRD_PARTY.md)

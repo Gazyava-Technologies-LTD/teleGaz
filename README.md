@@ -2,37 +2,58 @@
 
 <p align="center">
   <a href="https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest"><b>Download</b></a>&emsp; / &emsp;
+  <a href="#batch-transcription">Batch transcription</a>&emsp; / &emsp;
   <a href="#build-and-run">Build</a>&emsp; / &emsp;
   <a href="#model-catalog">Model catalog</a>&emsp; / &emsp;
   <a href="#benchmarks">Benchmarks</a>&emsp; / &emsp;
   <a href="docs/RU.md">По-русски</a>
 </p>
 
-Drop a voice message into **teleGaz**, play a phrase from its timestamp and correct the transcript in place. Want to see whether full precision helps? Choose **A/B** to run both TinyASR models on the same samples. The editor highlights the words where they disagree.
+Drop 20 recordings into **teleGaz**. Each opens in its own tab. Correct the first transcript while the next file runs, then save one text file per recording or collect them in a single ZIP.
+
+Click a timestamp to replay a phrase. To compare TinyASR INT4 and FP32 on the same audio, choose **A/B**. The comparison view highlights words where the models disagree.
 
 The interface is in Russian. The desktop app uses Rust, GPUI and CPU inference. You choose the model downloads. Once installed, the speech engines process your recordings on your computer.
 
 ## Get started
 
-[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against `SHA256SUMS.txt`. Each release archive is portable and comes without model weights.
+[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/SHA256SUMS.txt). Each release archive is portable and comes without model weights.
 
 | System | Choose `x64` for | Choose `arm64` for | After extraction |
 | --- | --- | --- | --- |
-| Windows | Intel or AMD x64 PCs | Windows 11 on Arm | Run `teleGaz.exe` |
-| macOS | Intel Macs | Macs with Apple silicon | Open `teleGaz.app` |
-| Linux | `x86_64` | `aarch64` | Run `./teleGaz` |
+| Windows | [Intel or AMD x64 PCs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-x64.zip) | [Windows 11 on Arm](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Windows-arm64.zip) | Run `teleGaz.exe` |
+| macOS | [Intel Macs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-x64.zip) | [Macs with Apple silicon](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-macOS-arm64.zip) | Open `teleGaz.app` |
+| Linux | [`x86_64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-x64.tar.gz) | [`aarch64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.2.0/teleGaz-1.2.0-Linux-arm64.tar.gz) | Run `./teleGaz` |
 
-Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. For example, on a Windows 11 PC with an AMD Ryzen processor, choose `teleGaz-1.1.0-Windows-x64.zip` for version 1.1.0.
+Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. The table links to the six portable builds of **teleGaz 1.2.0**.
 
 On Windows and Linux, extract to a writable folder. The app keeps its data beside the executable. On macOS, data goes in `~/Library/Application Support/teleGaz`.
 
 The Windows executables are unsigned. The macOS apps have ad hoc signatures and have not been notarized by Apple, so macOS may block the first launch. Both Linux builds target Ubuntu 24.04 with a graphical session, Vulkan, fontconfig and ALSA. Each Linux archive lists the linked libraries in `runtime-libraries.txt`.
 
 1. On first launch, open **Модели** and start with **TinyASR INT4**. Click **Скачать** to see the source and download size. Click **Начать загрузку** to confirm.
-2. Select the spoken language. Drop one file onto the window, press **Ctrl+O** to browse or **Ctrl+R** to record. Press **Ctrl+R** again to stop and transcribe.
+2. Select the spoken language. Drop files onto the window, press **Ctrl+O** to select several recordings or **Ctrl+R** to record. Press **Ctrl+R** again to stop and transcribe.
 3. Edit the result in **Текст**. Press **Ctrl+S** to save a text file. In **По времени**, click a segment to hear it or export the original timed segments as SRT. Edits to the plain text stay separate from the subtitles.
 
-The data folder holds `models/` and `settings.json`. The default save dialog starts in `exports/`. Save recordings as WAV with **Ctrl+Shift+S**. Session history stays in memory. Upgrading a Windows or Linux setup? Close teleGaz, keep your data folder and replace the executable.
+The data folder holds `models/` and `settings.json`. The single-file save dialog starts in `exports/`. Save recordings as WAV with **Ctrl+Shift+S**. Session history stays in memory. Upgrading a Windows or Linux setup? Close teleGaz, keep your data folder and replace the executable.
+
+## Batch transcription
+
+1. Choose the model and spoken language, then drop your recordings together. Files run in order. **Ctrl+H** shows the whole queue, including errors and files still waiting.
+2. Choose an export below. You can pick the destination while transcription is running. teleGaz waits for the requested tabs to finish and saves the text as edited at that point.
+3. Keep the window open until the status bar confirms the export. If a recording fails, open its tab and click **Повторить** to retry. Other files keep moving through the queue.
+
+| What to save | Control | Output |
+| --- | --- | --- |
+| Current transcript | **TXT** · Ctrl+S | One editable text file |
+| Open tabs | **Все TXT** · Ctrl+Shift+E | One UTF-8 TXT per recording in a folder you choose |
+| Open tabs in one archive | **ZIP** · Ctrl+Alt+E | The same TXT files in a single ZIP |
+
+**Names and contents.** Both `interview.wav` and `interview.ogg` can be in the same batch. Their transcripts become `interview.txt` and `interview (2).txt`. Folder export also skips names already in use. Replacing an existing ZIP requires confirmation. The archive contains only text files.
+
+**Which tabs count?** Batch export includes the tabs open when you request it. Files added later belong to a future export. Closed and failed tabs are skipped. A successful recording with no detected speech produces an empty TXT. In **A/B**, choose the transcript for each tab in **Сравнить**. The selected version is marked **Выбран для TXT**.
+
+**Пауза** lets the current recording finish before stopping the queue. **Продолжить** resumes it. **Отменить** beside a scheduled export cancels the export and leaves transcription running. The app writes transcripts only when you request a save.
 
 ### Play while you wait
 
@@ -48,10 +69,13 @@ Press **Ctrl+K** and type a theme name, or press **Ctrl+T** to show the eight th
 
 | Shortcut | Action |
 | --- | --- |
+| Ctrl+O | Add one or more files |
+| Ctrl+Tab / Ctrl+Shift+Tab | Switch to the next / previous recording |
+| Ctrl+W | Close the current audio tab |
+| Ctrl+H | Open the file list and queue |
 | Ctrl+K | Search commands and themes |
 | Ctrl+T | Show just the themes |
 | Ctrl+Enter | Run again with the selected model and settings |
-| Ctrl+H | Reopen a recording from this session |
 | Ctrl+B | Show or hide settings, including in compact windows |
 | Ctrl+G | Open the arcade |
 | Ctrl+Shift+S | Save the current audio as WAV |
@@ -115,7 +139,7 @@ Cargo builds the desktop binary in `target/release/`. A standard checkout stores
 
 ## Inside the project
 
-Follow a dropped file from [the window](src/app.rs) through [audio decoding](src/audio.rs) and [the worker](src/worker.rs) to [TinyASR](src/engine.rs). The two passes share one decoded buffer. [Word alignment](src/diff.rs) maps differences back to UTF-8 ranges for highlighting. The [theme table](src/themes.rs) drives the UI and the Windows icon resources built from [one SVG](assets/teleGaz.svg).
+Follow a dropped file from [the window](src/app.rs) through [the queue](src/app/batch.rs), [audio decoding](src/audio.rs) and [the worker](src/worker.rs) to [TinyASR](src/engine.rs). [File tabs](src/app/file_tabs.rs) keep the active recording in view. [Export scheduling](src/app/export_ui.rs) tracks the requested tabs and [batch export](src/batch_export.rs) creates the TXT files or ZIP. The two passes share one decoded buffer. [Word alignment](src/diff.rs) maps differences back to UTF-8 ranges for highlighting. The [theme table](src/themes.rs) drives the UI and the Windows icon resources built from [one SVG](assets/teleGaz.svg).
 
 ```powershell
 cargo test --release --locked --bins

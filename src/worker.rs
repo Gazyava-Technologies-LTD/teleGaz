@@ -53,6 +53,8 @@ pub struct Clip {
     pub name: String,
     /// Для диктовки все повторные запуски разделяют одну отметку экспорта WAV.
     pub recording: Option<Arc<std::sync::atomic::AtomicBool>>,
+    /// Длительность и пики сохраняются даже после освобождения PCM у фоновой вкладки.
+    pub sample_count: usize,
     pub samples: Arc<Vec<f32>>,
     pub peaks: Vec<f32>,
 }
@@ -72,12 +74,13 @@ impl Clip {
         Self {
             name,
             recording: None,
+            sample_count: pcm.len(),
             samples: Arc::new(pcm),
             peaks,
         }
     }
     pub fn duration(&self) -> f32 {
-        self.samples.len() as f32 / 16000.
+        self.sample_count as f32 / 16000.
     }
 }
 pub enum Input {
@@ -99,9 +102,7 @@ impl Recognition {
         self.edited.as_deref().unwrap_or(&self.text.text)
     }
     pub fn dirty(&self) -> bool {
-        self.edited
-            .as_ref()
-            .is_some_and(|s| Some(s) != self.saved.as_ref())
+        self.display() != self.saved.as_deref().unwrap_or(&self.text.text)
     }
 }
 #[derive(Clone)]
@@ -152,7 +153,11 @@ impl Job {
     pub fn run(self, cache: &mut crate::cache::Cache) -> Result<Entry, String> {
         self.run_at(cache, crate::root().join("models"))
     }
-    fn run_at(self, cache: &mut crate::cache::Cache, dir: PathBuf) -> Result<Entry, String> {
+    pub(crate) fn run_at(
+        self,
+        cache: &mut crate::cache::Cache,
+        dir: PathBuf,
+    ) -> Result<Entry, String> {
         let clip = match self.input {
             Input::File(path) => {
                 let data = audio::load(&path, || self.status.load(Ordering::Relaxed) != CANCEL)?;
