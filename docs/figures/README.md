@@ -65,3 +65,26 @@ cargo build --release --locked --bins
 ```
 
 Open `run-01/Benchmark.html` or inspect `run-01/Pairs.csv` for individual results. Both files include reference and hypothesis text. Keep them private when working with personal recordings.
+
+## Soda 3D rendering
+
+[Watch the 15-second run](https://gazyava-technologies-ltd.github.io/teleGaz/soda/) · [All measurements](soda-gpu.csv) · [Test code](../../src/soda/gpu/bench.rs)
+
+The video was encoded at 60 fps. Its captions show the averages for four scenes from the 4× SSAA run. The CSV also includes the default fast mode, two more scenes and both output sizes. Each GPU mode has its own CPU reference run. Supersampling applies only to the GPU.
+
+We used a Ryzen 5 7500F and a GeForce GTX 1660 SUPER with Vulkan on Windows x64. For each scene, the CPU and GPU renderers received the same sequence of simulation states. We warmed up each renderer for eight frames and measured the next 200. The timer starts before preparing geometry and stops when the packed BGRA frame reaches system memory. Initialization, simulation, window presentation and video encoding fall outside the timer.
+
+- `fps` is 1,000 divided by the mean frame time in milliseconds. `p50_ms` and `p95_ms` are the median and 95th percentile frame times.
+- `within_240_pct` is the share of frames that took at most 1,000 / 240 ms. The in-game **F3** counter measures frames received by the window separately.
+- `mix` and `rotate` cover the glass. `serve` uses the automatic pour. `f5` moves the hand while pouring, `f5-orbit` also turns the camera and `f5-gulp` animates the final swallow.
+
+To repeat both runs on a computer with a hardware adapter, start PowerShell at the repository root. The test saves sample timings and example frames to the two output directories. It needs no speech models.
+
+```powershell
+$env:TELEGAZ_GPU_FRAMES = "200"
+foreach ($samples in 1, 4) {
+    $env:TELEGAZ_GPU_SSAA = "$samples"
+    $env:TELEGAZ_GPU_BENCH = Join-Path $PWD "results/soda-$samples"
+    cargo test --release --locked --bin teleGaz soda::gpu::bench -- --ignored --nocapture --test-threads=1
+}
+```

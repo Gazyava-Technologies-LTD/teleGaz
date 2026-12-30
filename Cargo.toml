@@ -1,6 +1,6 @@
 [package]
 name = "telegaz"
-version = "1.3.0"
+version = "1.4.0"
 edition = "2024"
 default-run = "teleGaz"
 license = "AGPL-3.0-only"
@@ -16,9 +16,12 @@ required-features = ["desktop"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:image", "dep:semver", "dep:time", "dep:gpui", "dep:gpui_platform", "dep:telegaz-whisper", "dep:ureq", "dep:flate2"]
+desktop = ["dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:image", "dep:semver", "dep:time", "dep:gpui", "dep:gpui_platform", "dep:telegaz-whisper", "dep:ureq", "dep:flate2"]
 
 [dependencies]
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"], optional = true }
+bytemuck = { version = "1.25", features = ["derive"], optional = true }
+pollster = { version = "0.4", optional = true }
 image = { version = "0.25", default-features = false, optional = true }
 semver = { version = "1", optional = true }
 time = { version = "0.3", optional = true }

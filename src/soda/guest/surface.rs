@@ -4,6 +4,81 @@
 use super::*;
 use std::collections::BTreeMap;
 
+/// Неподвижные относительно головы или туловища сетки разбиваем на
+/// участки. Шар каждого участка охватывает все его узлы, включая общую
+/// кромку. Между кадрами меняется только проекция и освещение.
+pub(super) struct Node3D {
+    pub p: V,
+    pub n: V,
+    pub uv: V,
+    pub factor: f32,
+}
+pub(super) struct Tile {
+    pub center: V,
+    pub radius: f32,
+    stride: usize,
+    nodes: Vec<Node3D>,
+}
+
+const TILE_COLS: usize = 10;
+
+pub(super) fn tiles(cols: usize, rows: usize, f: impl Fn(f32, f32) -> Node3D) -> Vec<Tile> {
+    let mut result = Vec::new();
+    for top in (0..rows).step_by(5) {
+        for left in (0..cols).step_by(TILE_COLS) {
+            let right = (left + TILE_COLS).min(cols);
+            let bottom = (top + 5).min(rows);
+            let stride = right + 1 - left;
+            let mut nodes = Vec::with_capacity(stride * (bottom + 1 - top));
+            let mut sum = V::default();
+            for j in top..=bottom {
+                for i in left..=right {
+                    let node = f(i as f32 / cols as f32, j as f32 / rows as f32);
+                    sum = sum + node.p;
+                    nodes.push(node);
+                }
+            }
+            let center = sum * (1. / nodes.len() as f32);
+            let radius = nodes
+                .iter()
+                .map(|n| {
+                    let d = n.p - center;
+                    d.dot(d)
+                })
+                .fold(0., f32::max)
+                .sqrt();
+            result.push(Tile {
+                center,
+                radius,
+                stride,
+                nodes,
+            });
+        }
+    }
+    result
+}
+
+impl Tile {
+    pub fn draw(&self, sc: &mut Scene, shade: impl Fn(&Scene, &Node3D) -> Vertex) {
+        let mut line = [Vertex::default(); TILE_COLS + 1];
+        for (j, row) in self.nodes.chunks_exact(self.stride).enumerate() {
+            let mut prev = Vertex::default();
+            let mut corner = prev;
+            for (i, node) in row.iter().enumerate() {
+                let next = shade(sc, node);
+                let top = line[i];
+                if j > 0 && i > 0 {
+                    sc.tri(corner, top, next, 1.);
+                    sc.tri(corner, next, prev, 1.);
+                }
+                prev = next;
+                corner = top;
+                line[i] = next;
+            }
+        }
+    }
+}
+
 impl Node {
     fn mix(self, b: Self, t: f32) -> Self {
         Self {

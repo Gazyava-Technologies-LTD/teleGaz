@@ -10,6 +10,7 @@ use manual::manual_cup;
 #[path = "guest/surface.rs"]
 mod surface;
 use super::{
+    gpu,
     render::{H, W},
     sim::Glass,
     stock::item,
@@ -128,12 +129,21 @@ fn head() -> &'static Mesh {
 struct Vertex {
     p: V,
     c: V,
+    // У каждого материала свой набор атрибутов в .xyz. В .w — номер
+    // варианта shade_person из person.wgsl. CPU интерполирует лишь p и c.
+    surface: [f32; 4],
 }
 impl Vertex {
+    fn material(mut self, kind: u8, V(a, b, c): V) -> Self {
+        self.surface = [a, b, c, kind as f32];
+        self
+    }
+
     fn at(self, b: Self, t: f32) -> Self {
         Self {
             p: lerp(self.p, b.p, t),
             c: lerp(self.c, b.c, t),
+            surface: [0.; 4],
         }
     }
 }
@@ -141,6 +151,9 @@ impl Vertex {
 struct Scene {
     pixels: Vec<u8>,
     depth: Vec<f32>,
+    // Если буфер вершин задан, поверхности уходят сразу на видеокарту.
+    // В таком кадре оба программных буфера выше пусты.
+    vertices: Option<Vec<gpu::Vertex>>,
     right: V,
     forward: V,
     up: V,
@@ -152,10 +165,19 @@ struct Scene {
 }
 impl Scene {
     fn new(yaw: f32, zoom: f32, width: usize) -> Self {
-        let (s, c) = yaw.sin_cos();
         Self {
             pixels: super::restaurant::background_wide(yaw, 0.12, width),
             depth: vec![-10.; width * H],
+            ..Self::camera(yaw, zoom, width)
+        }
+    }
+
+    fn camera(yaw: f32, zoom: f32, width: usize) -> Self {
+        let (s, c) = yaw.sin_cos();
+        Self {
+            pixels: Vec::new(),
+            depth: Vec::new(),
+            vertices: None,
             right: V(c, 0., s),
             forward: V(-s, 0., c),
             up: UP - V(-s, 0., c) * 0.065,
@@ -166,6 +188,32 @@ impl Scene {
             width,
         }
     }
+
+    fn focus(&mut self, pose: &Pose) {
+        self.close = true;
+        self.forward = self.forward.lean(pose.angle);
+        self.right = self.right.lean(pose.angle);
+        self.up = self.forward.cross(self.right);
+        self.target = V(0., -0.387 - 0.132 * pose.open, 1.05 - 0.105 * pose.open).lean(pose.angle);
+        self.scale = H as f32 * 0.848;
+        self.center = self.width as f32 * 0.5 + H as f32 * 0.06;
+    }
+
+    /// Шар вокруг участка поверхности сравниваем с границами кадра
+    /// до расчёта освещения его вершин. Берём самую дальнюю точку шара
+    /// при расчёте полуширины кадра, чтобы не обрезать края при поворотах.
+    fn visible(&self, center: V, radius: f32) -> bool {
+        if !self.close {
+            return true;
+        }
+        let p = center - self.target;
+        let inv = (1. - 0.035 * (p.dot(self.forward) - radius)) / self.scale;
+        let x = p.dot(self.right);
+        p.dot(self.up).abs() <= H as f32 * 0.5 * inv + radius
+            && x + radius >= -self.center * inv
+            && x - radius <= (self.width as f32 - self.center) * inv
+    }
+
     fn vertex(&self, p: V, c: V) -> Vertex {
         let p = p - self.target;
         let z = p.dot(self.forward);
@@ -177,6 +225,7 @@ impl Scene {
                 z,
             ),
             c,
+            surface: [0.; 4],
         }
     }
     fn light(&self, base: V, n: V, gloss: f32) -> V {
@@ -192,6 +241,23 @@ impl Scene {
     // Сортировка по Y позволяет идти по строкам без проверки всех
     // пикселей прямоугольника. В глубину пишется только непрозрачный слой.
     fn tri(&mut self, mut a: Vertex, mut b: Vertex, mut c: Vertex, alpha: f32) {
+        if let Some(vertices) = &mut self.vertices {
+            // Макрокамера обрезает большую часть затылка и одежды.
+            // Не пересылаем треугольники, лежащие целиком за краем.
+            if a.p.1.max(b.p.1).max(c.p.1) < 0.
+                || a.p.1.min(b.p.1).min(c.p.1) > H as f32
+                || a.p.0.max(b.p.0).max(c.p.0) < 0.
+                || a.p.0.min(b.p.0).min(c.p.0) > self.width as f32
+            {
+                return;
+            }
+            vertices.extend([a, b, c].map(|v| gpu::Vertex {
+                pos: [v.p.0, v.p.1, v.p.2],
+                color: [v.c.0, v.c.1, v.c.2, alpha],
+                data: v.surface,
+            }));
+            return;
+        }
         if a.p.1 > b.p.1 {
             std::mem::swap(&mut a, &mut b);
         }
@@ -246,6 +312,20 @@ impl Scene {
             }
         }
     }
+
+    /// Расширяем точку до двух треугольников. Шейдер отсекает углы и
+    /// восстанавливает нормаль полусферы по координатам от −1 до +1.
+    fn billboard(&mut self, p: V, size: V, color: V, alpha: f32, kind: u8) {
+        let corner = |u: f32, v: f32| Vertex {
+            p: p + V(u * size.0, v * size.1, size.2),
+            c: color,
+            surface: [u, v, size.0, kind as f32],
+        };
+        let (a, b) = (corner(-1., -1.), corner(1., -1.));
+        let (c, d) = (corner(1., 1.), corner(-1., 1.));
+        self.tri(a, b, c, alpha);
+        self.tri(c, d, a, alpha);
+    }
     // Сетка вдоль параметрической поверхности, например стенки стакана.
     fn patch(
         &mut self,
@@ -270,7 +350,7 @@ impl Scene {
             }
         }
     }
-    fn oval(&mut self, pos: V, r: V, base: V, gloss: f32) {
+    fn oval(&mut self, pos: V, r: V, base: V, gloss: f32, material: u8) {
         self.patch(16, 10, 1., |sc, u, v| {
             let (s, c) = (u * TAU).sin_cos();
             let (q, h) = ((v - 0.5) * TAU * 0.5).sin_cos();
@@ -279,6 +359,7 @@ impl Scene {
                 pos + V(n.0 * r.0, n.1 * r.1, n.2 * r.2),
                 sc.light(base, n, gloss),
             )
+            .material(material, n)
         });
     }
     fn tube(
@@ -312,13 +393,17 @@ impl Scene {
 /// Поднимаем подбородок вокруг основания черепа. Вес изгиба убывает
 /// вдоль шеи, так что воротник и плечи остаются неподвижными.
 #[derive(Clone, Copy, PartialEq)]
-struct Pose {
+pub(super) struct Pose {
     angle: f32,
     open: f32,
     blink: f32,
     smile: f32,
     gulp: f32,
     guest: usize,
+}
+struct Shape {
+    positions: Vec<V>,
+    normals: Vec<V>,
 }
 impl Pose {
     fn at(g: &Glass) -> Self {
@@ -334,6 +419,55 @@ impl Pose {
             guest: g.guest,
         }
     }
+    fn deform(&self, model: &Mesh) -> Shape {
+        let (s, c) = self.angle.sin_cos();
+        let throat = 0.064 * (self.gulp * TAU * 0.5).sin();
+        let mut positions = Vec::with_capacity(model.nodes.len());
+        let mut normals = vec![V::default(); model.nodes.len()];
+        for node in &model.nodes {
+            let p = node.origin
+                + node.jaw * self.open
+                + node.eyelid * self.blink
+                + node.smile * self.smile;
+            let mut v = if node.bend == 1. {
+                V(p.0, p.1 * c + p.2 * s, p.2 * c - p.1 * s)
+            } else {
+                p.lean(self.angle * node.bend)
+            };
+            if p.1 < -1.07 {
+                let k = fade(p.1, -1.07, -1.45);
+                v.0 *= 1. - 0.65 * k;
+                v.2 = lerp(v, V(0., 0., -0.21), k * 0.68).2;
+                v.1 -= k * 0.72;
+            }
+            if p.1 < -0.75 && p.2 > 0.18 {
+                let d = (p.1 + 0.8 + 0.62 * self.gulp).powi(2) + p.0.powi(2);
+                v.2 += throat * (-d * 33.).exp();
+            }
+            // После наклона головы нижний край шеи должен оставаться
+            // внутри эллиптической горловины, в том числе со спины.
+            if v.1 < -0.93 {
+                let radius = ((v.0 / 0.53).powi(2) + ((v.2 + 0.39) / 0.87).powi(2)).sqrt();
+                if radius > 1. {
+                    let k = fade(v.1, -0.93, -1.11) * (1. - radius.recip());
+                    v.0 *= 1. - k;
+                    v.2 -= k * (v.2 + 0.39);
+                }
+            }
+            positions.push(v);
+        }
+        for &[a, b, c] in &model.faces {
+            let n = (positions[b] - positions[a]).cross(positions[c] - positions[a]);
+            normals[a] = normals[a] + n;
+            normals[b] = normals[b] + n;
+            normals[c] = normals[c] + n;
+        }
+        for n in &mut normals {
+            *n = n.unit();
+        }
+        Shape { positions, normals }
+    }
+
     fn person(&self, sc: &mut Scene) {
         let model = if sc.close {
             surface::close_mesh()
@@ -355,32 +489,24 @@ impl Pose {
         } else {
             V(30., 22., 24.)
         };
-        let mut positions = Vec::with_capacity(model.nodes.len());
-        let mut normals = vec![V::default(); model.nodes.len()];
-        for node in &model.nodes {
-            let p = node.origin
-                + node.jaw * self.open
-                + node.eyelid * self.blink
-                + node.smile * self.smile;
-            let mut v = p.lean(self.angle * node.bend);
-            if p.1 < -1.07 {
-                let k = fade(p.1, -1.07, -1.45);
-                v.0 *= 1. - 0.65 * k;
-                v.2 = lerp(v, V(0., 0., -0.21), k * 0.68).2;
-                v.1 -= k * 0.72;
-            }
-            if p.1 < -0.75 && p.2 > 0.18 {
-                let d = (p.1 + 0.8 + 0.62 * self.gulp).powi(2) + p.0.powi(2);
-                v.2 += 0.064 * (-d * 33.).exp() * (self.gulp * TAU * 0.5).sin();
-            }
-            positions.push(v);
-        }
-        for &[a, b, c] in &model.faces {
-            let n = (positions[b] - positions[a]).cross(positions[c] - positions[a]);
-            normals[a] = normals[a] + n;
-            normals[b] = normals[b] + n;
-            normals[c] = normals[c] + n;
-        }
+        // Пока гость держит рот открытым, поворот камеры не меняет ни
+        // одну из нормалей лица. Достаточно один раз применить морфинг к
+        // каждому из двух уровней детализации. Цвет и причёска независимы.
+        static OPEN: OnceLock<Shape> = OnceLock::new();
+        static OPEN_CLOSEUP: OnceLock<Shape> = OnceLock::new();
+        let animated;
+        let Shape { positions, normals } = if self.open == 1.
+            && self.gulp == 0.
+            && self.blink == 1.
+            && self.smile == 0.
+            && self.angle == 0.045 + 0.91
+        {
+            let cache = if sc.close { &OPEN_CLOSEUP } else { &OPEN };
+            cache.get_or_init(|| self.deform(model))
+        } else {
+            animated = self.deform(model);
+            &animated
+        };
         let verts: Vec<_> = model
             .nodes
             .iter()
@@ -388,7 +514,15 @@ impl Pose {
             .map(|(i, node)| {
                 let V(x, y, z) = node.origin;
                 let x = x.abs();
-                let n = normals[i].unit();
+                let n = normals[i];
+                if sc.vertices.is_some() {
+                    // Вместо готового цвета передаём сглаженную мировую
+                    // нормаль и координаты до деформации. Поэтому рисунок
+                    // кожи остаётся на месте, когда гость двигает челюстью.
+                    return sc
+                        .vertex(positions[i], (n + V(1., 1., 1.)) * 127.5)
+                        .material(if self.guest == 1 { 2 } else { 1 }, node.origin);
+                }
                 let cheeks =
                     (-((x - 0.44).powi(2) + (y - 0.02).powi(2)) * 18.).exp() * fade(z, 0.4, 0.78);
                 let eyelid = (-((x - 0.30).powi(2) * 24. + (y - 0.29).powi(2) * 100.)).exp()
@@ -426,31 +560,53 @@ impl Pose {
             })
             .collect();
         for &[a, b, c] in &model.faces {
+            if sc.vertices.is_some() {
+                // Сетка головы имеет обход против часовой стрелки. После
+                // инверсии экранной Y видимая сторона имеет площадь < 0.
+                // Не загружаем в GPU скрытые грани на обратной стороне.
+                let edge = verts[b].p - verts[a].p;
+                let other = verts[c].p - verts[a].p;
+                if edge.0 * other.1 >= other.0 * edge.1 {
+                    continue;
+                }
+            }
             sc.tri(verts[a], verts[b], verts[c], 1.)
         }
 
         // Глазные яблоки находятся за веками. Брови следуют изгибу лба.
         for side in [-1., 1.] {
-            let eye = V(side * 0.307, 0.287, 0.786);
+            let eye = V(side * 0.307, 0.287, 0.790);
+            if !sc.visible(eye.lean(self.angle), 0.15)
+                && !sc.visible(V(side * 0.345, 0.368, 0.923).lean(self.angle), 0.29)
+            {
+                continue;
+            }
             if self.blink < 0.92 {
                 sc.oval(
                     eye.lean(self.angle),
                     V(0.135, 0.135, 0.135),
                     ink(0xe4d6c6),
                     0.18,
+                    7,
                 );
                 for (offset, r, c) in [
-                    (0.117, 0.061, 0x48382a),
-                    (0.129, 0.031, 0x130f10),
-                    (0.135, 0.011, 0xfffcf8),
+                    (0.120, 0.064, 0x64472b),
+                    (0.135, 0.032, 0x130f10),
+                    (0.146, 0.012, 0xfffcf8),
                 ] {
                     let p = eye
                         + V(
-                            if r < 0.02 { -0.014 } else { 0. },
-                            0.009 + self.blink * 0.015,
+                            if r < 0.02 { -0.039 } else { -0.021 },
+                            -0.019 + self.blink * 0.014 + if r < 0.02 { 0.019 } else { 0. },
                             offset,
                         );
-                    sc.oval(p.lean(self.angle), V(r, r, r * 0.36), ink(c), 0.22);
+                    sc.oval(
+                        p.lean(self.angle),
+                        V(r, r, r * 0.36),
+                        ink(c),
+                        0.22,
+                        if r > 0.045 { 8 } else { 0 },
+                    );
                 }
             }
             sc.tube(
@@ -492,10 +648,11 @@ impl Pose {
         // В полости рта свой слой глубины. Верхняя зубная дуга неподвижна,
         // нижняя и кончик языка следуют за челюстью при глотке.
         sc.oval(
-            V(0., -0.393 - 0.122 * self.open, 0.864 - 0.09 * self.open).lean(self.angle),
+            V(0., -0.393 - 0.122 * self.open, 0.864 - 0.126 * self.open).lean(self.angle),
             V(0.241, 0.096 + 0.132 * self.open, 0.156),
             V(56., 12., 17.),
             0.,
+            5,
         );
         if self.open > 0.045 {
             for lower in [false, true] {
@@ -512,23 +669,28 @@ impl Pose {
                     };
                     sc.patch(18, 8, 1., |sc, u, v| {
                         let (s, c) = (u * TAU).sin_cos();
-                        let radius = 0.0345 * (1. - 0.25 * (v * 2. - 1.).powi(6));
+                        let outer = fade(x.abs(), 0.045, 0.16);
+                        let radius = (0.0357 - outer * 0.002) * (1. - 0.25 * (v * 2. - 1.).powi(6));
                         let tip = fade(v, 0.28, 0.);
-                        let enamel = lerp(V(221., 206., 186.), V(203., 204., 199.), tip);
+                        let enamel = lerp(V(213., 197., 183.), V(196., 195., 191.), tip);
                         let point = p + V(
                             s * radius,
-                            (v - 0.5) * 0.11 + 0.006 * s * s + 0.18 * x * x,
+                            (v - 0.5) * (0.115 - outer * 0.015)
+                                + (0.006 + 0.008 * outer) * s * s
+                                + 0.18 * x * x
+                                + 0.0016 * (x * 47.).sin(),
                             c * radius * 0.73,
                         );
-                        let n = V(s, 0.72 * (2. * v - 1.).powi(3), c)
+                        let n = V(s * 0.62 + x * 1.35, 0.46 * (2. * v - 1.).powi(3), c)
                             .lean(self.angle)
                             .unit();
                         sc.vertex(
                             point.lean(self.angle),
-                            sc.light(enamel, n, 0.145)
-                                * (1. - 0.93 * x.abs() - 0.32 * fade(v, 0.16, 0.76))
-                                + WHITE * (0.095 * fade(c, 0.96, 1.) * fade(v, 0.65, 0.07)),
+                            sc.light(enamel, n, 0.042)
+                                * (1. - 0.74 * x.abs() - 0.27 * fade(v, 0.16, 0.76))
+                                + WHITE * (0.038 * fade(c, 0.91, 1.) * fade(v, 0.65, 0.07)),
                         )
+                        .material(3, V(s, v, x))
                     });
                 }
             }
@@ -576,6 +738,7 @@ impl Pose {
                     sc.light(ink(0xb04956), V(s * r, h, c * r).lean(self.angle), 0.18)
                         * (0.50 + 0.52 * c.max(0.) * r - 0.1 * (-(s * 12.).powi(2)).exp()),
                 )
+                .material(4, V(s * r, h, c * r))
             });
         }
         self.hair(sc, hair);
@@ -583,7 +746,10 @@ impl Pose {
         if self.guest == 1 {
             for side in [-1., 1.] {
                 let p = V(side * 0.753, -0.141, 0.046).lean(self.angle);
-                sc.oval(p, V(0.029, 0.029, 0.029), ink(0xe4b566), 0.88);
+                if !sc.visible(p, 0.03) {
+                    continue;
+                }
+                sc.oval(p, V(0.029, 0.029, 0.029), ink(0xe4b566), 0.88, 0);
             }
         }
         // Плотный свитер, вязаный воротник и тонкий контрастный кант.
@@ -592,38 +758,92 @@ impl Pose {
         } else {
             ink(0x935232)
         };
-        sc.patch(56, 15, 1., |sc, u, v| {
-            let (s, c) = (u * TAU).sin_cos();
-            let p = V(
-                s * (0.44 + 2.04 * v),
-                -1.19 - 0.9 * v.powf(1.72),
-                c * (0.66 + 0.79 * v) - 0.25,
-            );
-            let n = V(s * v, 1. - 0.83 * v, c * (0.32 + v)).unit();
-            let fold = (12. * u * TAU + v * 4.).sin().max(0.).powi(3);
-            sc.vertex(
-                p,
-                sc.light(fabric, n, 0.02) * (0.88 + 0.12 * fold - 0.1 * (1. - v)),
-            )
+        // Мелкие участки свитера и волос строятся один раз. В кадре F5
+        // видна только часть плеч и воротника, зависящая от угла камеры.
+        static SWEATER: OnceLock<Vec<surface::Tile>> = OnceLock::new();
+        static COLLAR: OnceLock<Vec<surface::Tile>> = OnceLock::new();
+        let sweater = SWEATER.get_or_init(|| {
+            surface::tiles(56, 15, |u, v| {
+                let (s, c) = (u * TAU).sin_cos();
+                let p = V(
+                    s * (0.44 + 2.04 * v),
+                    -1.19 - 0.9 * v.powf(1.72),
+                    c * (0.66 + 0.79 * v) - 0.25,
+                );
+                let n = V(s * v, 1. - 0.83 * v, c * (0.32 + v)).unit();
+                let fold = (12. * u * TAU + v * 4.).sin().max(0.).powi(3);
+                surface::Node3D {
+                    p,
+                    n,
+                    uv: V(u * TAU, v, 0.),
+                    factor: 0.88 + 0.12 * fold - 0.1 * (1. - v),
+                }
+            })
         });
-        sc.patch(100, 9, 1., |sc, u, v| {
-            let (s, c) = (u * TAU).sin_cos();
-            let p = V(s * (0.57 + 0.10 * v), -1.128 - 0.32 * v, 0.93 * c - 0.39);
-            let col = if v < 0.13 {
-                ink(0xefbd70)
-            } else {
-                fabric * 0.68
-            };
-            sc.vertex(
-                p,
-                sc.light(col, V(s, 0.5, c).unit(), 0.07) * (0.9 + 0.1 * (u * TAU * 50.).cos()),
-            )
+        let collar = COLLAR.get_or_init(|| {
+            surface::tiles(100, 9, |u, v| {
+                let (s, c) = (u * TAU).sin_cos();
+                let p = V(s * (0.57 + 0.10 * v), -1.128 - 0.32 * v, 0.93 * c - 0.39);
+                surface::Node3D {
+                    p,
+                    n: V(s, 0.5, c).unit(),
+                    uv: V(u * TAU, v, 1.),
+                    factor: 0.9 + 0.1 * (u * TAU * 50.).cos(),
+                }
+            })
         });
+        for tile in sweater.iter().chain(collar) {
+            if !sc.visible(tile.center, tile.radius) {
+                continue;
+            }
+            tile.draw(sc, |sc, node| {
+                let (base, gloss) = if node.uv.2 == 0. {
+                    (fabric, 0.02)
+                } else if node.uv.1 < 0.13 {
+                    (ink(0xefbd70), 0.07)
+                } else {
+                    (fabric * 0.68, 0.07)
+                };
+                sc.vertex(node.p, sc.light(base, node.n, gloss) * node.factor)
+                    .material(6, node.uv)
+            });
+        }
     }
 }
 
 pub fn frame(g: &Glass) -> Vec<u8> {
     frame_wide(g, W)
+}
+
+/// Разделяем сцену на три независимые части. Геометрия зала меняется
+/// при повороте камеры, голова ещё и при смене выражения лица. Пока игрок
+/// целится и льёт напиток, оба слоя и их глубина остаются в видеопамяти.
+/// Движутся только стакан, струя и капли. Используем тот же риг, что и на CPU.
+pub(super) fn gpu_frame(g: &Glass, width: usize, out: &mut gpu::Frame) {
+    // Состояние кэша живёт вместе с видеобуферами данного рендерера.
+    // После смены камеры или размера invalidate обновляет оба слоя.
+    let pose = Pose::at(g);
+    let yaw = if g.manual { g.look } else { g.guest_view };
+    let previous = out.pose.replace(pose);
+    let mut scene = Scene::camera(yaw, 137., width);
+    if g.manual {
+        scene.focus(&pose);
+    }
+    out.params = [
+        yaw.sin(),
+        yaw.cos(),
+        pose.open,
+        if g.manual { 1. } else { 0. },
+    ];
+    if out.invalidate || previous != Some(pose) {
+        scene.vertices = Some(std::mem::take(&mut out.base));
+        pose.person(&mut scene);
+        out.base = scene.vertices.take().unwrap();
+        out.rebuild = true;
+    }
+    scene.vertices = Some(std::mem::take(&mut out.draw));
+    drink(&mut scene, g, &pose);
+    out.draw = scene.vertices.take().unwrap();
 }
 
 pub fn frame_wide(g: &Glass, width: usize) -> Vec<u8> {
@@ -644,14 +864,7 @@ pub fn frame_wide(g: &Glass, width: usize) -> Vec<u8> {
         }
         let mut scene = Scene::new(yaw, 137., width);
         if g.manual {
-            scene.close = true;
-            scene.forward = scene.forward.lean(pose.angle);
-            scene.right = scene.right.lean(pose.angle);
-            scene.up = scene.forward.cross(scene.right);
-            scene.target =
-                V(0., -0.387 - 0.132 * pose.open, 1.05 - 0.105 * pose.open).lean(pose.angle);
-            scene.scale = H as f32 * 0.848;
-            scene.center = width as f32 * 0.5 + H as f32 * 0.06;
+            scene.focus(&pose);
         }
         pose.person(&mut scene);
         if g.manual {
@@ -720,6 +933,10 @@ fn drink(sc: &mut Scene, g: &Glass, pose: &Pose) {
             let point = sc.vertex(path(f), base).p;
             let (xc, yc) = (point.0.round() as i32, point.1.round() as i32);
             let glow = lerp(base, WHITE, 0.29);
+            if sc.vertices.is_some() {
+                sc.billboard(point, V(11., 11., 3.), glow, power, 13);
+                continue;
+            }
             for y in (yc - 11).max(0)..(yc + 12).min(H as i32) {
                 for x in (xc - 11).max(0)..(xc + 12).min(sc.width as i32) {
                     let r = ((x - xc).pow(2) + (y - yc).pow(2)) as f32 / 121.;
@@ -810,6 +1027,7 @@ fn drink(sc: &mut Scene, g: &Glass, pose: &Pose) {
             let (p, n) = surface(u, v);
             let c = lerp(base, WHITE, 0.16 * fade(p.1, h - 0.2, h));
             sc.vertex(p, sc.light(c, n, 0.27))
+                .material(9, V(n.dot(sc.right), n.dot(sc.up), v))
         });
         sc.patch(8, 28, 1., |sc, u, v| {
             let (l, _) = surface(0., v);
@@ -833,6 +1051,7 @@ fn drink(sc: &mut Scene, g: &Glass, pose: &Pose) {
             let outward = n * c + axis * s;
             let p = point(u, band) + outward * 0.011 + n * 0.012;
             sc.vertex(p, sc.light(ink(0xa6c8cf), outward, 0.91))
+                .material(10, V(outward.dot(sc.right), outward.dot(sc.up), 2.))
         });
     }
     sc.patch(60, 3, 0.205, |sc, u, v| {
@@ -840,6 +1059,7 @@ fn drink(sc: &mut Scene, g: &Glass, pose: &Pose) {
         let edge = 1. - sc.forward.dot(n).abs();
         let c = lerp(ink(0x779fae), WHITE, edge.powi(3));
         sc.vertex(point(u, v) + n * 0.013, sc.light(c, n, 1.35))
+            .material(10, V(n.dot(sc.right), n.dot(sc.up), 5.))
     });
     for u in [0.07, 0.30, 0.53, 0.83] {
         sc.tube(
@@ -895,6 +1115,7 @@ fn drink(sc: &mut Scene, g: &Glass, pose: &Pose) {
                 V(h, h * 1.46, h),
                 lerp(base, WHITE, 0.57),
                 0.57,
+                0,
             );
         }
     }
@@ -922,6 +1143,54 @@ mod tests {
                 .any(|v| v.eyelid.1.abs() > 0.02 && v.jaw.1 == 0.)
         );
     }
+    #[test]
+    fn gpu_geometry_reuses_the_head_and_reaches_the_tongue() {
+        let mut g = Glass::default();
+        g.add(Dose::new(1, false)).unwrap();
+        for _ in 0..16 {
+            g.animate(0.1);
+        }
+        g.serve_manual().unwrap();
+        let mut first = gpu::Frame {
+            invalidate: true,
+            ..Default::default()
+        };
+        gpu_frame(&g, W, &mut first);
+        assert!(first.rebuild && first.base.iter().any(|v| v.data[3] == 4.));
+        assert!(!first.draw.iter().any(|v| v.data[3] == 11.));
+
+        g.aim_at(0.12, 0., true);
+        g.animate(0.1);
+        g.animate(0.1);
+        let mut pour = gpu::Frame {
+            pose: first.pose,
+            ..Default::default()
+        };
+        gpu_frame(&g, W, &mut pour);
+        assert!(!pour.rebuild && pour.base.is_empty());
+        // Ищем саму струю ниже центра кадра, без учёта брызг и отражений.
+        assert!(
+            pour.draw
+                .iter()
+                .any(|v| v.data[3] == 11. && v.pos[1] > H as f32 * 0.565)
+        );
+        g.rotate(90., 0.);
+        let mut rotated = gpu::Frame {
+            pose: pour.pose,
+            invalidate: true,
+            ..Default::default()
+        };
+        gpu_frame(&g, W, &mut rotated);
+        assert!(rotated.rebuild && !rotated.base.is_empty());
+        assert!(rotated.base.iter().chain(&rotated.draw).all(|v| {
+            v.pos
+                .iter()
+                .chain(&v.color)
+                .chain(&v.data)
+                .all(|x| x.is_finite())
+        }));
+    }
+
     #[test]
     fn manual_camera_is_distinct_and_waits_for_a_press() {
         let mut g = Glass::default();

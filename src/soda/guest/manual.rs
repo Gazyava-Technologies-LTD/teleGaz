@@ -10,6 +10,13 @@ fn optic(sc: &Scene, behind: &[u8], p: V, n: V, tint: V, radius: f32, glass: boo
     let cos = n.dot(sc.forward).abs().min(1.);
     let nx = n.dot(sc.right);
     let ny = n.dot(sc.up);
+    if sc.vertices.is_some() {
+        // Пиксель за каплей и отражение светильников ищем уже в шейдере.
+        // Нормали непрерывны даже между соседними кольцами струи.
+        return sc
+            .vertex(p, tint)
+            .material(if glass { 10 } else { 11 }, V(nx, ny, radius * sc.scale));
+    }
     let k = radius * sc.scale * (0.6 + cos * 0.8);
     let sx = (v.p.0 - nx * k).clamp(0., sc.width as f32 - 1.) as usize;
     let sy = (v.p.1 + ny * k).clamp(0., H as f32 - 1.) as usize;
@@ -42,7 +49,7 @@ fn optic(sc: &Scene, behind: &[u8], p: V, n: V, tint: V, radius: f32, glass: boo
         },
         fresnel,
     ) + light * if glass { 0.45 } else { 0.73 };
-    Vertex { p: v.p, c }
+    Vertex { c, ..v }
 }
 
 /// Маленькие капли и пузырьки имеют светлую кромку, тёмную сердцевину
@@ -51,6 +58,10 @@ fn bead(sc: &mut Scene, p: V, r: f32, col: V, stretch: f32) {
     let pt = sc.vertex(p, V::default()).p;
     let size = (r * sc.scale).max(0.65);
     let sy = size * stretch;
+    if sc.vertices.is_some() {
+        sc.billboard(pt, V(size, sy, r * 0.68), col, 0.96, 12);
+        return;
+    }
     let y0 = (pt.1 - sy).floor() as usize;
     let y1 = ((pt.1 + sy).ceil() as usize).min(H - 1);
     let x0 = (pt.0 - size).floor() as usize;
@@ -85,7 +96,6 @@ pub(super) fn manual_cup(sc: &mut Scene, g: &Glass, base: V) {
     let (u, v) = g.pour_at;
     let (x, y, z) = (sc.right, sc.up, sc.forward);
     let at = sc.target + (x * (u - 0.12) - y * v) * (H as f32 * 0.5 / sc.scale);
-    let target = at + z * if g.hits_mouth() { -0.137 } else { 0.142 };
     let jet = g.jet;
     let start = at - x * 0.30 + y * (-0.24 + 0.15 * jet) + z * 0.47;
     let fraction = (g.volume / g.serve_ml.max(1.)).clamp(0., 1.);
@@ -148,6 +158,7 @@ pub(super) fn manual_cup(sc: &mut Scene, g: &Glass, base: V) {
             let n = normal(angle);
             let tint = base * (0.78 + 0.27 * v) + V(65., 51., 32.) * fade(p.dot(y), h - 0.027, h);
             sc.vertex(p, sc.light(tint, n, 0.64))
+                .material(9, V(n.dot(x), n.dot(y), v))
         });
         sc.patch(14, 24, 1., |sc, u, v| {
             let a = arc(v) / TAU;
@@ -219,6 +230,28 @@ pub(super) fn manual_cup(sc: &mut Scene, g: &Glass, base: V) {
     if jet <= 0. {
         return;
     }
+    // При попадании продолжаем дугу от плоскости губ до поверхности
+    // языка. Он описан тем же эллипсоидом, что и у Pose::person. Базис
+    // головы разворачиваем обратно из камеры — поворот F5 меняет ракурс,
+    // но последнее сечение струи всегда касается объёмной сетки.
+    let (sy, cy) = g.look.sin_cos();
+    let across = x * cy - z * sy;
+    let toward = x * sy + z * cy;
+    let hit = g.hits_mouth();
+    let ix = ((u - 0.12) * 2.45).clamp(-0.74, 0.74);
+    let iy = (0.32 - 1.16 * v).clamp(0.07, 0.57);
+    let mouth = sc.target;
+    let tongue = |a: f32, b: f32| {
+        let depth = (1. - a * a - b * b).max(0.).sqrt();
+        let groove = (-49. * a * a / (1. - b * b).max(0.01)).exp();
+        mouth
+            + across * (0.183 * a)
+            + y * (-0.123 + 0.087 * b - 0.008 * groove)
+            + toward * (-0.162 + 0.161 * depth)
+    };
+    let impact = if hit { tongue(ix, iy) } else { at + z * 0.142 };
+    let aim = impact - at;
+    let drop = aim - z * aim.dot(z);
     // Положение сечения определяется временем вылета. У края
     // поток ускоряется и истончается, к концу распадается на капли.
     let path = |f: f32| {
@@ -230,8 +263,9 @@ pub(super) fn manual_cup(sc: &mut Scene, g: &Glass, base: V) {
         let phase = t * 26. - g.time * 31.;
         let wobble = phase.sin() * 0.015 + (phase * 2.7).cos() * 0.007;
         let p = lerp(start, at, t)
+            + drop * t.powi(4)
             + y * ((0.43 + wobble) * t * (1. - t))
-            + z * (0.47 * t + (target - start).dot(z) * t.powi(6));
+            + z * (0.47 * t + (impact - start).dot(z) * t.powi(6));
         let neck = 1. + 0.096 * phase.sin() + 0.065 * (phase * 2.47).sin();
         let r = (0.026 - 0.013 * t) * neck * jet.sqrt();
         (p, r)
@@ -278,12 +312,29 @@ pub(super) fn manual_cup(sc: &mut Scene, g: &Glass, base: V) {
         bead(sc, pos, size, lerp(base, WHITE, 0.48), 1.11);
     }
     if g.pouring && jet > 0.88 {
-        let landing = at + z * if g.hits_mouth() { -0.002 } else { 0.152 };
+        let landing = impact + z * 0.010;
+        if hit {
+            // Мокрый след лежит прямо на поверхности. Бегущий блик
+            // расходится кольцом от точки соприкосновения с потоком.
+            sc.patch(32, 6, 0.56, |sc, u, v| {
+                let phi = TAU * u;
+                let (s, c) = phi.sin_cos();
+                let wave = 0.5 + 0.5 * (v * 11. - 19. * g.time + s).sin();
+                let r = v * (1. + 0.13 * (5. * phi + g.time * 7.).sin());
+                let a = ix + c * 0.245 * r;
+                let b = iy + s * 0.285 * r;
+                let p = tongue(a, b) + toward * (0.003 + 0.003 * wave);
+                let gleam = wave.powi(4) * fade(v, 0.2, 0.7);
+                sc.vertex(p, lerp(base, WHITE, 0.1 + 0.52 * gleam))
+            });
+        }
         for i in 0..27 {
             let t = (g.time * 2.7 + i as f32 * 0.618).fract();
             let (s, c) = (i as f32 * 1.94).sin_cos();
-            let p = landing + (x * c + y * s) * (0.107 * t) + z * (0.22 * t * (1. - t))
-                - y * (0.143 * t * t);
+            let p = landing
+                + (x * c + y * s) * (0.083 * t)
+                + z * (0.29 * t * (1. - t))
+                + y * (0.22 * t * (1. - t) - 0.086 * t * t);
             bead(sc, p, 0.0016 + 0.0038 * (1. - t), base, 1. + 0.8 * t);
         }
         if !g.hits_mouth() {

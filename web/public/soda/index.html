@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soda 3D · teleGaz 1.4.0</title>
+  <meta name="description" content="Watch four scenes from teleGaz Soda 3D with CPU and GPU render times on a GTX 1660 SUPER.">
+  <link rel="icon" href="../speaker.svg">
+  <script>
+    if (new URLSearchParams(location.search).get("lang") === "ru") {
+      document.documentElement.lang = "ru"
+      document.title = "Газировка 3D · teleGaz 1.4.0"
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box }
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; color: #fff8f1; background: #101317 }
+    html[lang=en] [lang=ru], html[lang=ru] [lang=en] { display: none }
+    body { margin: auto; width: min(94%, 1152px); padding: 18px 0 28px }
+    header, footer, nav, .brand, .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+    header, footer { padding-block: 14px; border-bottom: 1px solid #353b41 }
+    footer { border-bottom: none; border-top: 1px solid #353b41; font-size: 14px }
+    a { color: #ffab80; text-underline-offset: .25em }
+    a:hover, a:focus-visible { color: #fff }
+    .brand { text-decoration: none; color: inherit; font-size: 20px; letter-spacing: -.5px; font-weight: 650 }
+    .brand img { width: 28px; height: 28px }
+    small, b { font: 600 13px ui-monospace, Consolas, monospace; letter-spacing: 1px; color: #7af0c1 }
+    .heading { margin: 20px 0 14px }
+    h1 { margin: 0; font-size: clamp(24px, 4vw, 42px); letter-spacing: -.045em }
+    video { display: block; width: 100%; aspect-ratio: 2; background: #14181e; border-radius: 9px }
+    nav { justify-content: start; gap: 5px 16px; margin: 14px 0 }
+    button { font: 500 14px/2 system-ui, sans-serif; color: inherit; background: transparent; padding: 0; border: 0; cursor: pointer }
+    button:hover, button[aria-current=true] { color: #7af0c1; text-decoration: underline; text-underline-offset: 5px }
+    time { color: #a6aeb9; font: 13px ui-monospace, Consolas, monospace; margin-right: 5px }
+    p { max-width: 860px; color: #c4cbd3; margin: 16px 0 22px }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../"><img alt="" src="../speaker.svg">teleGaz <small>1.4.0</small></a>
+    <a href="?lang=ru" lang="en" hreflang="ru">По-русски</a>
+    <a href="?lang=en" lang="ru" hreflang="en">English</a>
+  </header>
+  <main>
+    <div class="heading">
+      <h1><span lang="en">Soda 3D</span><span lang="ru">Газировка 3D</span></h1>
+      <small>GTX 1660 SUPER · VULKAN · SSAA 4×</small>
+    </div>
+    <video src="Soda-GPU-1.4.0.mp4" controls playsinline muted preload="metadata" aria-label="teleGaz · CPU / GPU">
+      <a href="Soda-GPU-1.4.0.mp4">MP4</a>
+    </video>
+    <nav>
+      <button data-frame="0"><time>00:00</time><span lang="en">Orbit</span><span lang="ru">Вращение</span></button>
+      <button data-frame="180"><time>00:03</time><span lang="en">Mix</span><span lang="ru">Смешивание</span></button>
+      <button data-frame="400"><time>00:06</time><span lang="en">Serve</span><span lang="ru">Автоподача</span></button>
+      <button data-frame="666"><time>00:11</time><span lang="en">F5 close-up</span><span lang="ru">Крупный план F5</span></button>
+    </nav>
+    <p lang="en">The video plays at 60 fps. Each scene shows an average over 200 offscreen frames at 1108 × 624, including GPU readback. The game window delivered 144 fps while mixing on the test display. Press F3 in the desktop game to check your own frame rate.</p>
+    <p lang="ru">Видео воспроизводится со скоростью 60 кадров/с. Цифры рядом с каждой сценой показывают среднюю скорость рендера за 200 кадров при 1108 × 624 с учётом чтения из видеопамяти. При смешивании счётчик в окне игры показал 144 кадра/с. Чтобы проверить частоту на своём компьютере, нажми F3 в игре.</p>
+  </main>
+  <footer>
+    <a href="Soda-GPU-1.4.0.mp4" download><span lang="en">Download MP4</span><span lang="ru">Скачать MP4</span></a>
+    <a href="https://github.com/Gazyava-Technologies-LTD/teleGaz/blob/main/docs/figures/soda-gpu.csv"><span lang="en">All measurements</span><span lang="ru">Все замеры</span> · CSV</a>
+    <a href="https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest"><span lang="en">Desktop app</span><span lang="ru">Скачать teleGaz</span></a>
+    <b>GAZYAVA FOREVER</b>
+  </footer>
+  <script>
+    const video = document.querySelector("video")
+    const chapters = [...document.querySelectorAll("button[data-frame]")]
+    function highlight() {
+      const current = chapters.filter(c => Number(c.dataset.frame) <= video.currentTime * 60 + 0.01).pop()
+      for (const chapter of chapters) chapter.setAttribute("aria-current", String(chapter === current))
+    }
+    for (const chapter of chapters) {
+      chapter.addEventListener("click", () => {
+        video.currentTime = Number(chapter.dataset.frame) / 60
+        video.play().catch(() => highlight())
+      })
+    }
+    video.addEventListener("timeupdate", highlight)
+    highlight()
+  </script>
+</body>
+</html>

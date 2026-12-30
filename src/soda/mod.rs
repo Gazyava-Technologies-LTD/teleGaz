@@ -1,5 +1,6 @@
 //! Газировка открывается в своём GPUI-окне и не владеет аудиозаписями.
 //! В одном окне можно размешивать напиток, пока в другом работает TinyASR.
+mod gpu;
 mod guest;
 mod render;
 mod restaurant;
@@ -102,10 +103,13 @@ impl Book {
 /// ограничивает расход памяти на сверхшироких мониторах.
 const MAX_SCENE_WIDTH: usize = 1536;
 struct Snapshot {
+    supersample: bool,
     glass: Glass,
     width: usize,
 }
 struct Rendered {
+    supersample: bool,
+    hardware: bool,
     image: Arc<RenderImage>,
     width: usize,
 }
@@ -138,6 +142,9 @@ impl Renderer {
         let worker = thread::Builder::new()
             .name("teleGaz-soda".into())
             .spawn(move || {
+                // Драйвер и ресурсы создаются только при открытии игры.
+                // Сбой устройства не должен затрагивать аудио и текст.
+                let mut gpu = gpu::start();
                 while !inbox.stop.load(Ordering::Acquire) {
                     let job = {
                         let mut slots = inbox.slots.lock().unwrap();
@@ -145,7 +152,12 @@ impl Renderer {
                         slots.working = job.is_some();
                         job
                     };
-                    let Some(Snapshot { glass, width }) = job else {
+                    let Some(Snapshot {
+                        glass,
+                        width,
+                        supersample,
+                    }) = job
+                    else {
                         // unpark оставляет разрешение даже в случае, когда
                         // новый снимок пришёл между проверкой и вызовом park.
                         thread::park();
@@ -153,12 +165,19 @@ impl Renderer {
                     };
                     // Рисование и упаковка пикселей идут без захвата мьютекса.
                     // Поток GPUI не получает ни геометрию, ни буферы глубины.
-                    let bytes = match (glass.serving > 0., width == render::W) {
-                        (true, true) => guest::frame(&glass),
-                        (true, false) => guest::frame_wide(&glass, width),
-                        (false, true) => render::frame(&glass),
-                        (false, false) => render::frame_wide(&glass, width),
-                    };
+                    if let Some(renderer) = gpu.as_mut() {
+                        renderer.supersample = supersample;
+                    }
+                    let accelerated = gpu::try_render(&mut gpu, &glass, width);
+                    let hardware = accelerated.is_some();
+                    let bytes = accelerated.unwrap_or_else(|| {
+                        match (glass.serving > 0., width == render::W) {
+                            (true, true) => guest::frame(&glass),
+                            (true, false) => guest::frame_wide(&glass, width),
+                            (false, true) => render::frame(&glass),
+                            (false, false) => render::frame_wide(&glass, width),
+                        }
+                    });
                     let Some(raw) =
                         image::RgbaImage::from_raw(width as u32, render::H as u32, bytes)
                     else {
@@ -169,7 +188,12 @@ impl Renderer {
                     let unused = {
                         let mut slots = inbox.slots.lock().unwrap();
                         slots.working = false;
-                        slots.completed.replace(Rendered { image, width })
+                        slots.completed.replace(Rendered {
+                            image,
+                            width,
+                            hardware,
+                            supersample,
+                        })
                     };
                     // Этот кадр не попадал в атлас GPUI, достаточно отпустить Arc.
                     drop(unused);
@@ -303,7 +327,16 @@ impl Render for Screen {
                 let text = if self.unavailable {
                     tr("Рендер недоступен", "Renderer unavailable").to_owned()
                 } else {
-                    format!("{:.1} FPS", self.fps)
+                    let engine = match self.frame.as_ref() {
+                        Some(frame) if frame.hardware && frame.supersample => "GPU · SSAA 4×",
+                        Some(frame) if frame.hardware => "GPU",
+                        Some(frame) if frame.supersample => {
+                            tr("CPU · SSAA недоступно", "CPU · SSAA unavailable")
+                        }
+                        Some(_) => "CPU",
+                        None => "…",
+                    };
+                    format!("{engine} · {:.1} FPS", self.fps)
                 };
                 d.child(
                     div()
@@ -427,6 +460,7 @@ struct Bar {
     last_tick: Option<Instant>,
     idle: Option<AsyncWindowContext>,
     static_queued: bool,
+    supersample: bool,
     last_hud: Instant,
     meters: Meters,
     focus: FocusHandle,
@@ -541,6 +575,7 @@ impl Bar {
             last_tick: None,
             idle: None,
             static_queued: false,
+            supersample: false,
             last_hud: Instant::now(),
             meters: Meters::read(&glass),
             theme,
@@ -649,6 +684,7 @@ impl Bar {
             );
             Snapshot {
                 glass: self.glass.clone(),
+                supersample: self.supersample,
                 width: layout.source_width,
             }
         });
@@ -884,6 +920,17 @@ impl Bar {
                 Room
             }
             "escape" if self.screen.read(cx).room => Room,
+            "f6" => {
+                self.supersample = !self.supersample;
+                self.screen.update(cx, |screen, cx| {
+                    screen.show_fps = true;
+                    screen.reset_meter(Instant::now());
+                    cx.notify();
+                });
+                self.wake();
+                cx.stop_propagation();
+                return;
+            }
             "f3" => {
                 self.screen.update(cx, |screen, cx| {
                     screen.show_fps = !screen.show_fps;
@@ -1025,6 +1072,55 @@ mod tests {
         assert!(portrait.height <= 1600.);
     }
 
+    // Через настоящий почтовый ящик проверяем путь от команды F5 до
+    // изображения GPUI, в том числе принудительный программный режим.
+    #[::core::prelude::v1::test]
+    #[ignore = "Explicit local test of the game worker"]
+    fn manual_pour_through_worker() {
+        let Ok(mode) = std::env::var("TELEGAZ_SODA_RENDERER") else {
+            return;
+        };
+        if mode != "gpu" && mode != "cpu" {
+            return;
+        }
+        let renderer = Renderer::start().unwrap();
+        let mut glass = Glass::default();
+        glass.add(Dose::new(28, false)).unwrap();
+        for _ in 0..15 {
+            glass.animate(0.1);
+        }
+        glass.serve_manual().unwrap();
+        glass.aim_at(0.12, 0., true);
+        for (width, supersample) in [(642, false), (1108, true), (642, false)] {
+            glass.animate(0.08);
+            let deadline = Instant::now() + Duration::from_secs(12);
+            loop {
+                assert!(Instant::now() < deadline && !renderer.worker.is_finished());
+                if renderer
+                    .exchange(Some(Snapshot {
+                        width,
+                        supersample,
+                        glass: glass.clone(),
+                    }))
+                    .is_some()
+                {
+                    break;
+                }
+                thread::yield_now();
+            }
+            loop {
+                assert!(Instant::now() < deadline && !renderer.worker.is_finished());
+                if let Some((Some(frame), _)) = renderer.exchange(None) {
+                    assert_eq!(frame.width, width);
+                    assert_eq!(frame.hardware, mode == "gpu");
+                    assert_eq!(frame.supersample, supersample);
+                    break;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+
     #[::core::prelude::v1::test]
     fn only_the_newest_waiting_snapshot_is_kept() {
         // Роль занятого работника выполняет тест. Можно проверить обмен
@@ -1040,6 +1136,7 @@ mod tests {
             let snapshot = Snapshot {
                 glass,
                 width: render::W + n * 2,
+                supersample: n % 2 == 0,
             };
             assert!(matches!(
                 renderer.exchange(Some(snapshot)),

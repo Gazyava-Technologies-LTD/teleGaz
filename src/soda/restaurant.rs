@@ -10,12 +10,12 @@ use std::{
     sync::OnceLock,
 };
 
-const SIDE: usize = 800;
+pub(super) const SIDE: usize = 800;
 // Запас на границе проекции нужен для фильтра размытия в углах куба.
 const HALF: f32 = SIDE as f32 * 0.5;
-const SCALE: f32 = HALF - 25.;
+pub(super) const SCALE: f32 = HALF - 25.;
 const EYE: V = V(0., 1.43, 0.);
-const FOCAL: f32 = 306.;
+pub(super) const FOCAL: f32 = 306.;
 const HEIGHT: f32 = 4.8;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -948,8 +948,10 @@ fn blur(src: &[V], out: &mut [V], r: usize) {
         }
     }
 }
-type Panorama = [Vec<[u8; 4]>; 6];
-fn panorama() -> &'static Panorama {
+// Дальний свет и геометрию зала готовим один раз. CPU читает эти грани
+// напрямую, GPU хранит их в массиве текстур и сам проецирует каждый луч.
+pub(super) type Panorama = [Vec<[u8; 4]>; 6];
+pub(super) fn panorama() -> &'static Panorama {
     static MAP: OnceLock<Panorama> = OnceLock::new();
     MAP.get_or_init(|| {
         let room = Room::build();

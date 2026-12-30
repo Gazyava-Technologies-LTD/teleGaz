@@ -797,8 +797,8 @@ impl Bar {
             tr("Наливаем · можно мешать ЛКМ", "Pouring · hold LMB to stir")
         } else {
             tr(
-                "ЛКМ — мешать · ПКМ — камера · F3 — FPS",
-                "LMB to stir · RMB to orbit · F3 for FPS",
+                "ЛКМ мешать · ПКМ камера · F3 FPS · F6 SSAA",
+                "LMB stir · RMB orbit · F3 FPS · F6 SSAA",
             )
         };
         col()
@@ -957,10 +957,10 @@ impl Render for Bar {
                             if self.aiming() {
                                 tr("ПКМ Камера   F5 / Enter / Esc Автоподача", "RMB Orbit   F5 / Enter / Esc Auto-pour")
                             } else if self.glass.serving > 0. {
-                                tr("ПКМ Камера   F3 FPS", "RMB Orbit   F3 FPS")
+                                tr("ПКМ Камера   F3 FPS   F6 Сглаживание", "RMB Orbit   F3 FPS   F6 Anti-aliasing")
                             } else {tr(
-                                "1–3 Полки   ПКМ Камера   F3 FPS   Пробел Мешать   Enter Подать",
-                                "1–3 Shelves   RMB Orbit   F3 FPS   Space Stir   Enter Serve",
+                                "1–3 Полки   ПКМ Камера   F3 FPS   F6 SSAA   Пробел Мешать   Enter Подать",
+                                "1–3 Shelves   RMB Orbit   F3 FPS   F6 SSAA   Space Stir   Enter Serve",
                             )},
                             11.,
                         )

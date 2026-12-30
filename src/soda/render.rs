@@ -1,11 +1,12 @@
-//! Небольшой программный 3D-рендерер для окна GPUI. Геометрия живёт в
-//! пространстве стакана. После поворота камеры интерполируем глубину,
-//! свет и блики внутри треугольников, затем накладываем прозрачные стенки.
-//! На выходе один непрозрачный кадр BGRA, без файлов и внешних текстур.
+//! Геометрия стакана и ингредиентов общая для GPU и запасного CPU-пути.
+//! На GPU передаём треугольники с параметрами материалов. На CPU остаётся
+//! построчная растеризация тех же объектов и оптика из таблицы Lens.
+mod hardware;
 use super::{
     sim::*,
     stock::{Shape, item},
 };
+pub(super) use hardware::gpu_frame;
 use std::{
     f32::consts::TAU,
     ops::{Add, Mul, Sub},
@@ -13,7 +14,7 @@ use std::{
 
 pub const W: usize = 540;
 pub const H: usize = 624;
-const SCALE: f32 = 164.;
+pub(super) const SCALE: f32 = 164.;
 #[derive(Clone, Copy, Debug, Default)]
 struct V(f32, f32, f32);
 impl Add for V {
@@ -83,6 +84,14 @@ struct Point {
     p: V,
     c: V,
     a: f32,
+    // Маркер материала и три интерполируемых параметра для cup.wgsl.
+    data: [f32; 4],
+}
+impl Point {
+    fn material(mut self, data: [f32; 4]) -> Self {
+        self.data = data;
+        self
+    }
 }
 struct Frame {
     width: usize,
@@ -96,6 +105,8 @@ struct Frame {
     capture: bool,
     scale: f32,
     near: f32,
+    // Наличие списка переключает геометрию в режим команды для видеокарты.
+    vertices: Option<Vec<super::gpu::Vertex>>,
 }
 impl Frame {
     fn new(g: &Glass, pixels: Vec<[u8; 4]>, depth: Vec<f32>) -> Self {
@@ -120,6 +131,7 @@ impl Frame {
             capture: false,
             scale: SCALE * (1. - 0.175 * st.abs()),
             near: eye.0.atan2(eye.2),
+            vertices: None,
         }
     }
     fn project(&self, p: V) -> V {
@@ -135,6 +147,7 @@ impl Frame {
             p: self.project(p),
             c,
             a,
+            data: [0.; 4],
         }
     }
     #[inline(always)]
@@ -167,6 +180,10 @@ impl Frame {
     // Сканируем по строкам. Для тонких бликов, струи и долек это экономит
     // обход пустой части прямоугольника. Верхняя и левая границы включены.
     fn tri(&mut self, mut a: Point, mut b: Point, mut c: Point) {
+        if let Some(vertices) = &mut self.vertices {
+            vertices.extend([a, b, c].map(super::gpu::Vertex::from));
+            return;
+        }
         if a.p.1 > b.p.1 {
             std::mem::swap(&mut a, &mut b);
         }
@@ -234,6 +251,10 @@ impl Frame {
     fn bubble(&mut self, p: V, r: f32, c: V, opacity: f32) {
         let V(cx, cy, z) = self.project(p);
         let size = (r * self.scale).max(0.82);
+        if self.vertices.is_some() {
+            self.billboard(V(cx, cy, z), (size, size), c, opacity, 5., size);
+            return;
+        }
         let x0 = (cx - size) as usize;
         let y0 = (cy - size) as usize;
         for y in y0..((cy + size + 1.) as usize).min(H) {
@@ -418,6 +439,12 @@ impl Frame {
                 let mut v = t * (0.78 + 0.22 * t);
                 v += 0.038 * (t * 9. + a * 5. + g.time * 1.5).sin() * (1. - g.blend);
                 let col = dye.at(g, v);
+                if self.vertices.is_some() {
+                    *p = self
+                        .point(ring(a, radius(y), y), col, 0.94)
+                        .material([7., u, t, g.blend]);
+                    continue;
+                }
                 let caustic = bell((t - 0.08) * 11.) * (0.64 + 0.35 * (a * 9. + g.time * 2.).cos());
                 let b = 0.48 + 0.47 * t + shine + caustic * 0.39 + 0.13 * u.abs();
                 let edge = if j == 18 { 0.20 } else { 0. };
@@ -450,6 +477,17 @@ impl Frame {
                     y - g.surface(x, z + 0.025),
                 )
                 .unit();
+                if self.vertices.is_some() {
+                    *p = self
+                        .point(V(x, y, z), hue, 0.94 * ((y - BOTTOM) * 64.).clamp(0., 1.))
+                        .material([
+                            8.,
+                            normal.dot(self.right),
+                            normal.dot(self.eye),
+                            j as f32 * 0.1,
+                        ]);
+                    continue;
+                }
                 let light = (normal.dot(self.up * 0.97 + self.eye * 0.23) - 0.965) * 19.;
                 let gleam = bell((x * 2.7 + z * 0.6 - 0.27 + normal.2 * 4.5) * 2.6);
                 let col = hue * 1.08
@@ -477,6 +515,9 @@ impl Frame {
             let s = rng(&mut seed);
             let y = BOTTOM + t * (g.level - BOTTOM);
             if i < 244 {
+                if self.vertices.is_some() && (a - near).cos() < 0. {
+                    continue;
+                }
                 let r = radius(y) + 0.003;
                 let b = ring(a + 0.026 * (g.time * 3. + t * 7.).sin(), r, y);
                 self.bubble(b, 0.003 + s * s * 0.014, WHITE, 0.44 + 0.38 * t);
@@ -502,11 +543,16 @@ impl Frame {
                 0.08 + 0.035 * (u * 8. + g.time * 12.).cos(),
             )
         };
-        for i in 0..26 {
-            let t = i as f32 / 26.;
-            let r = (if id < 42 { 0.071 } else { 0.039 })
-                * (0.91 + 0.08 * (t * 26. - g.time * 18.).cos() + t * 0.4);
-            self.tube(point(t), point(t + 0.041), r, tint, 0.95)
+        let radius = if id < 42 { 0.071 } else { 0.039 };
+        if self.vertices.is_some() {
+            // Сужение шлейфа по ходу движения жидкости к поверхности.
+            self.ribbon(|t| point(1. - t), radius * 1.18, tint, g.time);
+        } else {
+            for i in 0..26 {
+                let t = i as f32 / 26.;
+                let r = radius * (0.91 + 0.08 * (t * 26. - g.time * 18.).cos() + t * 0.4);
+                self.tube(point(t), point(t + 0.041), r, tint, 0.95)
+            }
         }
         let mut seed = 54;
         for _ in 0..39 {
@@ -545,10 +591,14 @@ impl Frame {
             if side < 0.08 {
                 continue;
             }
-            let V(x, y, _) = self.project(ring(a, radius(h) + outer, h));
+            let V(x, y, depth) = self.project(ring(a, radius(h) + outer, h));
             let size = 0.54 + scale.powi(6) * if i % 14 == 0 { 3.85 } else { 1.65 };
             let rx = size * (0.46 + 0.54 * side);
             let ry = size * (1. + 0.37 * wide);
+            if self.vertices.is_some() {
+                self.billboard(V(x, y, depth + 0.008), (rx, ry), WHITE, 0.93, 6., ry);
+                continue;
+            }
             for j in (y - ry) as usize..((y + ry + 1.) as usize).min(H) {
                 let v = (j as f32 + 0.5 - y) / ry;
                 for k in (x - rx) as usize..((x + rx + 1.) as usize).min(self.width) {
@@ -698,6 +748,9 @@ impl Frame {
             {
                 let pos = p + cross * (u * size) + self.eye * ((1. - u * u) * size);
                 row[j] = self.point(pos, ink * k + WHITE * (shine * (0.78 + 0.22 * phase)), a);
+                if self.vertices.is_some() {
+                    row[j] = self.point(pos, ink, a).material([11., u, t, phase]);
+                }
                 if i > 0 && j > 0 {
                     self.strip(last[j - 1], last[j], row[j - 1], row[j]);
                 }
@@ -1054,7 +1107,7 @@ impl Frame {
 
 // Свет и координаты текстуры не зависят от ингредиентов. Бесшовный
 // рисунок дубовых досок с сучками вычисляем один раз на все окна.
-fn oak() -> &'static [u8] {
+pub(super) fn oak() -> &'static [u8] {
     static TILE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     TILE.get_or_init(|| {
         let mut tile = Vec::with_capacity(512 * 512);
@@ -1092,11 +1145,11 @@ fn oak() -> &'static [u8] {
 // столешницы. Координаты пересечения поворачиваем в систему ресторана:
 // стыки, блики лака и текстура не скользят вслед за зрителем.
 
-fn counter_edge(pitch: f32) -> f32 {
+pub(super) fn counter_edge(pitch: f32) -> f32 {
     let (s, c) = pitch.sin_cos();
     H as f32 * 0.49 + SCALE * (1.445 * c + 0.73 * s) + 6.
 }
-const FASCIA: f32 = 22.;
+pub(super) const FASCIA: f32 = 22.;
 fn floor_center(pitch: f32) -> f32 {
     (counter_edge(pitch) + FASCIA + H as f32) * 0.5
 }

@@ -4,6 +4,7 @@
   <a href="https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest"><b>Download</b></a>&emsp; / &emsp;
   <a href="https://gazyava-technologies-ltd.github.io/teleGaz/"><b>Open Web</b></a>&emsp; / &emsp;
   <a href="#batch-transcription">Batch transcription</a>&emsp; / &emsp;
+  <a href="#soda-3d">Soda 3D</a>&emsp; / &emsp;
   <a href="#build-and-run">Build</a>&emsp; / &emsp;
   <a href="#model-catalog">Model catalog</a>&emsp; / &emsp;
   <a href="#benchmarks">Benchmarks</a>&emsp; / &emsp;
@@ -14,7 +15,7 @@ Drop 20 recordings into **teleGaz**. Each opens in its own tab. Correct the firs
 
 Click a timestamp to replay a phrase. To compare TinyASR INT4 and FP32 on the same audio, choose **A/B**. The comparison view highlights words where the models disagree.
 
-**New in 1.3.0** · Choose Russian or English for the interface on desktop and web. Your speech language stays separate. Check for desktop releases from **About** or mix a drink in [Soda 3D](#soda-3d) while your files run.
+**New in 1.4.0** · [Soda 3D](#soda-3d) now runs on the GPU. [Watch the 15-second benchmark](https://gazyava-technologies-ltd.github.io/teleGaz/soda/) or press **Ctrl+Shift+G** on desktop to mix a drink while your recordings transcribe.
 
 The desktop app uses Rust, GPUI and CPU inference. You choose which models to download. Once installed, the speech engines process recordings on your computer.
 
@@ -22,15 +23,15 @@ The desktop app uses Rust, GPUI and CPU inference. You choose which models to do
 
 ## Get started
 
-[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/SHA256SUMS.txt). Each release archive is portable and comes without model weights.
+[Download the latest release](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/latest). Choose the archive for your system and processor, then check it against [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/SHA256SUMS.txt). Each release archive is portable and comes without model weights.
 
 | System | Choose `x64` for | Choose `arm64` for | After extraction |
 | --- | --- | --- | --- |
-| Windows | [Intel or AMD x64 PCs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-x64.zip) | [Windows 11 on Arm](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-arm64.zip) | Run `teleGaz.exe` |
-| macOS | [Intel Macs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-x64.zip) | [Macs with Apple silicon](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-arm64.zip) | Open `teleGaz.app` |
-| Linux | [`x86_64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-x64.tar.gz) | [`aarch64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-arm64.tar.gz) | Run `./teleGaz` |
+| Windows | [Intel or AMD x64 PCs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Windows-x64.zip) | [Windows 11 on Arm](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Windows-arm64.zip) | Run `teleGaz.exe` |
+| macOS | [Intel Macs](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-macOS-x64.zip) | [Macs with Apple silicon](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-macOS-arm64.zip) | Open `teleGaz.app` |
+| Linux | [`x86_64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Linux-x64.tar.gz) | [`aarch64`](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Linux-arm64.tar.gz) | Run `./teleGaz` |
 
-Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. The table links to the six portable builds of **teleGaz 1.3.0**.
+Windows and macOS use ZIP archives. Linux uses `.tar.gz` archives. The table links to the six portable builds of **teleGaz 1.4.0**.
 
 On Windows and Linux, extract to a writable folder. The app keeps its data beside the executable. On macOS, data goes in `~/Library/Application Support/teleGaz`.
 
@@ -74,6 +75,19 @@ Press **F1** on desktop or open **Settings → About** on the web. **Check for u
 
 ### Soda 3D
 
+[![Watch the Soda 3D benchmark. Mix a drink, serve a guest and switch to the F5 close-up.](https://raw.githubusercontent.com/Gazyava-Technologies-LTD/teleGaz/main/web/public/soda/soda-preview-1.4.0.gif)](https://gazyava-technologies-ltd.github.io/teleGaz/soda/)
+
+**[Play the benchmark video](https://gazyava-technologies-ltd.github.io/teleGaz/soda/)** · [MP4 at 60 fps](https://gazyava-technologies-ltd.github.io/teleGaz/soda/Soda-GPU-1.4.0.mp4) · [Measurements](docs/figures/soda-gpu.csv) · [Reproduce the test](docs/figures/README.md#soda-3d-rendering)
+
+| Scene in the video | CPU fps | GPU fps with 4× SSAA | GPU frame time, p95 |
+| --- | ---: | ---: | ---: |
+| Orbit the glass | 118.8 | 442.5 | 3.11 ms |
+| Mix a drink | 314.1 | 528.8 | 2.39 ms |
+| Serve automatically | 139.0 | 388.3 | 3.26 ms |
+| Orbit in F5 close-up | 39.2 | 250.9 | 4.99 ms |
+
+These are **offscreen** averages over 200 frames per scene on a GTX 1660 SUPER using Vulkan on Windows x64, with 1108 × 624 output. The timer includes GPU readback. The game window delivered **144 fps** while mixing with 4× SSAA on the test display. In the F5 orbit, 74.5% of supersampled frames took at most 4.17 ms. The default faster mode reached 327 fps offscreen and met that target in 96.5% of frames.
+
 Click the cup in the desktop header, open **Soda 3D** from the arcade or press **Ctrl+Shift+G**. This separate GPUI game has a 360 ml glass and three shelves with **42 drinks, 42 syrups and 42 toppings**.
 
 Try ginger ale, mint syrup and a lime wheel in free play. For a challenge, switch to orders. Each ticket asks for two drinks, a syrup and a topping. Match all four amounts without extras to earn five stars. Consecutive perfect orders earn bonus points.
@@ -83,14 +97,19 @@ Try ginger ale, mint syrup and a lime wheel in free play. For a challenge, switc
 | 1 / 2 / 3 | Switch between drinks, syrups and toppings |
 | Hold the left mouse button in the glass | Stir in circles, shake with quick strokes or pull sideways to tip the cup |
 | Drag with the right mouse button | Look around the restaurant |
-| F3 / F4 | Show the delivered frame rate / toggle the wide restaurant view |
+| F3 / F4 | Show GPU or CPU and the delivered frame rate / toggle the wide restaurant view |
 | Space | Stir the drink |
 | Enter | Serve once pouring finishes |
 | F5 | Pour by hand in close-up. Aim at the mouth, hold the left mouse button to pour and release to pause. Enter finishes automatically. |
+| F6 | Toggle 4× supersampling on the GPU. It smooths the glass rim and the stream. Press F3 to hide the meter. |
 | Backspace / Ctrl+Z | Undo the last ingredient |
 | Esc | Close the game window |
 
-In orders, missing more than 15% of a manual pour reduces the maximum rating. Keep pouring past **360 ml** and the excess runs down the glass onto the floor. The recipe and score reflect what remains. **Clear** also cleans up the puddle. On **Serve**, drag to orbit the customer as the cup empties. The 3D scene uses GPUI display callbacks and a separate rendering thread. Frame rate depends on your display, window size and processor.
+In orders, missing more than 15% of a manual pour reduces the maximum rating. Keep pouring past **360 ml** and the excess runs down the glass onto the floor. The recipe and score reflect what remains. **Clear** also cleans up the puddle. On **Serve**, drag to orbit the customer as the cup empties. The game follows the display refresh rate. F3 counts new frames received by the game window.
+
+The [wgpu renderer](src/soda/gpu.rs) starts when you open Soda 3D. It draws the restaurant, glass, liquid, toppings and guests on the GPU. In close-up, the head and its depth buffer stay in video memory until the camera or pose changes. The CPU simulates the drink, prepares geometry and passes the finished frame to GPUI. Speech recognition still runs on the CPU.
+
+The default mode prioritizes speed. **F6** renders the scene at twice the width and height, then averages four samples per pixel on the GPU. If hardware acceleration is unavailable or the device stops responding, the game switches to its software renderer. Set `TELEGAZ_SODA_RENDERER=cpu` before launch to use it directly. See the [benchmark instructions](src/soda/gpu/bench.rs) for timing both renderers, including the readback to system memory.
 
 Your favorite recipe, glass preference and scores are saved in `soda.json` in the data folder. The [ingredient list](src/soda/stock.rs), [liquid and floating toppings](src/soda/sim.rs) and [3D renderer](src/soda/render.rs) run entirely on desktop. The browser edition focuses on transcription.
 

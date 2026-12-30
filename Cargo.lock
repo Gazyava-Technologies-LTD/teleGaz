@@ -5854,8 +5854,9 @@ dependencies = [
 
 [[package]]
 name = "telegaz"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
+ "bytemuck",
  "cpal",
  "embed-resource",
  "flate2",
@@ -5866,6 +5867,7 @@ dependencies = [
  "image",
  "ogg",
  "opus-decoder",
+ "pollster",
  "raw-window-handle",
  "resvg",
  "semver",
@@ -5879,6 +5881,7 @@ dependencies = [
  "time",
  "tinyasr",
  "ureq",
+ "wgpu",
  "windows-sys 0.61.2",
  "zip",
 ]

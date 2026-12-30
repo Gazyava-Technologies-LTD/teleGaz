@@ -1,8 +1,8 @@
-# teleGaz 1.3.0 по-русски
+# teleGaz 1.4.0 по-русски
 
 [Открыть в браузере](https://gazyava-technologies-ltd.github.io/teleGaz/) / [Пакетная расшифровка](#пакетная-расшифровка) / [Газировка 3D](#газировка-3d) / [Обзор на английском](../README.md) / [Модели и лицензии](../THIRD_PARTY.md) / [Результаты и методика](figures/README.md)
 
-В 1.3.0 на сайте и в программе можно выбрать русский или английский интерфейс. Настольная версия получила отдельную игру «Газировка 3D». Пока обрабатываются записи, можно собрать свой напиток или приготовить заказ.
+В 1.4.0 «Газировка 3D» рисует сцену на видеокарте. Запусти игру через **Ctrl+Shift+G** или [посмотри ролик с замерами](https://gazyava-technologies-ltd.github.io/teleGaz/soda/?lang=ru). Распознавание речи по-прежнему работает на процессоре.
 
 ## В браузере
 
@@ -12,16 +12,16 @@
 
 ## Запуск
 
-[В выпуске 1.3.0](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/tag/v1.3.0) есть шесть сборок без установщика. Выбери архив для своей системы и процессора. Сверь контрольную сумму архива со значением в [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/SHA256SUMS.txt).
+[В выпуске 1.4.0](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/tag/v1.4.0) есть шесть сборок без установщика. Выбери архив для своей системы и процессора. Сверь контрольную сумму архива со значением в [SHA256SUMS.txt](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/SHA256SUMS.txt).
 
 | Система | Процессор | Архив |
 | --- | --- | --- |
-| Windows | Intel или AMD x64 | [teleGaz-1.3.0-Windows-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-x64.zip) |
-| Windows 11 для Arm | ARM64 | [teleGaz-1.3.0-Windows-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Windows-arm64.zip) |
-| macOS | Intel | [teleGaz-1.3.0-macOS-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-x64.zip) |
-| macOS | Apple silicon | [teleGaz-1.3.0-macOS-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-macOS-arm64.zip) |
-| Linux | x64 (`x86_64`) | [teleGaz-1.3.0-Linux-x64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-x64.tar.gz) |
-| Linux | ARM64 (`aarch64`) | [teleGaz-1.3.0-Linux-arm64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.3.0/teleGaz-1.3.0-Linux-arm64.tar.gz) |
+| Windows | Intel или AMD x64 | [teleGaz-1.4.0-Windows-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Windows-x64.zip) |
+| Windows 11 для Arm | ARM64 | [teleGaz-1.4.0-Windows-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Windows-arm64.zip) |
+| macOS | Intel | [teleGaz-1.4.0-macOS-x64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-macOS-x64.zip) |
+| macOS | Apple silicon | [teleGaz-1.4.0-macOS-arm64.zip](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-macOS-arm64.zip) |
+| Linux | x64 (`x86_64`) | [teleGaz-1.4.0-Linux-x64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Linux-x64.tar.gz) |
+| Linux | ARM64 (`aarch64`) | [teleGaz-1.4.0-Linux-arm64.tar.gz](https://github.com/Gazyava-Technologies-LTD/teleGaz/releases/download/v1.4.0/teleGaz-1.4.0-Linux-arm64.tar.gz) |
 
 - **Windows** — распакуй ZIP и открой `teleGaz.exe`. Обе сборки без цифровой подписи.
 - **macOS** — распакуй ZIP и открой `teleGaz.app`. Данные хранятся в `~/Library/Application Support/teleGaz`. Подпись ad hoc, нотарификации Apple нет. macOS может заблокировать первый запуск.
@@ -106,6 +106,19 @@ cargo run --release --locked
 
 ## Газировка 3D
 
+[![Смешивание, подача гостю и крупный план F5. Открыть ролик с замерами.](https://raw.githubusercontent.com/Gazyava-Technologies-LTD/teleGaz/main/web/public/soda/soda-preview-1.4.0.gif)](https://gazyava-technologies-ltd.github.io/teleGaz/soda/?lang=ru)
+
+**[Смотреть видео с замерами](https://gazyava-technologies-ltd.github.io/teleGaz/soda/?lang=ru)** · [MP4, 60 кадров/с](https://gazyava-technologies-ltd.github.io/teleGaz/soda/Soda-GPU-1.4.0.mp4) · [Все результаты в CSV](figures/soda-gpu.csv)
+
+| Сцена в ролике | CPU, кадров/с | GPU с SSAA 4×, кадров/с | Время кадра на GPU, p95 |
+| --- | ---: | ---: | ---: |
+| Вращение стакана | 118,8 | 442,5 | 3,11 мс |
+| Смешивание | 314,1 | 528,8 | 2,39 мс |
+| Автоподача | 139,0 | 388,3 | 3,26 мс |
+| Поворот камеры в F5 | 39,2 | 250,9 | 4,99 мс |
+
+На GTX 1660 SUPER под Windows x64 с Vulkan замерили по 200 кадров на сцену при 1108 × 624. Время включает чтение кадра из видеопамяти. Показ окна измерили отдельно. При смешивании с SSAA 4× счётчик F3 показал 144 кадра/с. При вращении камеры в F5 в целевые 4,17 мс уложились 74,5% кадров с SSAA и 96,5% в быстром режиме. В быстром режиме средняя скорость рендера в этой сцене составила 327 кадров/с.
+
 Нажми на стаканчик в шапке настольного приложения или используй **Ctrl+Shift+G**. Ещё один вход в игру есть в **Аркаде**. Игра работает в GPUI и обходится без речевых моделей.
 
 В свободном режиме попробуй имбирный эль, мятный сироп и дольку лайма. Стакан вмещает 360 мл. В режиме заказов подбери два напитка, сироп и добавку по рецепту. Четыре точных совпадения без лишних ингредиентов дают пять звёзд. За несколько идеальных заказов подряд начисляются дополнительные очки.
@@ -117,15 +130,20 @@ cargo run --release --locked
 | **3** | Открыть 42 добавки |
 | Зажать левую кнопку внутри стакана | Мешать кругами, встряхивать резкими движениями или тянуть к краю, чтобы разлить |
 | Зажать правую кнопку и двигать мышь | Осмотреть зал ресторана |
-| **F3** | Показать частоту кадров, которые получает окно |
+| **F3** | Показать GPU или CPU и частоту кадров, которые получает окно |
 | **F4** | Развернуть вид на ресторан или вернуть панели |
 | **Пробел** | Размешать напиток |
 | **Enter** | Подать напиток, когда все порции уже в стакане |
 | **F5** | Подать самому крупным планом. Наведи на рот и зажми левую кнопку. Отпусти, чтобы прервать струю. Enter завершит подачу автоматически. |
+| **F6** | Включить или выключить сглаживание SSAA 4× на GPU. Счётчик можно скрыть клавишей F3. |
 | **Backspace** или **Ctrl+Z** | Убрать последний ингредиент |
 | **Esc** | Закрыть окно игры |
 
-Если в ручном режиме пролить мимо больше 15% заказа, максимальная оценка снизится. Если налить больше 360 мл, излишек стечёт по стенке на пол. В рецепте и при оценке заказа учитывается остаток в стакане. Кнопка **Очистить** заодно убирает лужу. Во время подачи можно вращать камеру вокруг гостя любой кнопкой мыши. GPUI запрашивает кадры в такт дисплею. Реальная частота зависит от компьютера, экрана и размера окна.
+Если в ручном режиме пролить мимо больше 15% заказа, максимальная оценка снизится. Если налить больше 360 мл, излишек стечёт по стенке на пол. В рецепте и при оценке заказа учитывается остаток в стакане. Кнопка **Очистить** заодно убирает лужу. Во время подачи можно вращать камеру вокруг гостя любой кнопкой мыши. GPUI запрашивает кадры в такт дисплею. F3 учитывает только новые кадры, которые получило окно.
+
+При открытии игры запускается [рендерер wgpu](../src/soda/gpu.rs). Видеокарта рисует зал, стакан, напиток, добавки и гостей. На F5 лицо и его буфер глубины хранятся в видеопамяти, пока не меняется ракурс или выражение лица. Процессор рассчитывает физику, готовит геометрию и передаёт готовый кадр в GPUI. Распознавание речи по-прежнему работает на CPU.
+
+По умолчанию выбран быстрый режим. **F6** удваивает ширину и высоту внутреннего кадра. Видеокарта усредняет четыре образца на пиксель. Так выглядят ровнее края стакана, льда и струи. Если видеокарта недоступна или соединение с ней потеряно, игра переходит на программную отрисовку. Её можно выбрать заранее через переменную окружения `TELEGAZ_SODA_RENDERER=cpu`. [Инструкция для замеров](../src/soda/gpu/bench.rs) позволяет сравнить оба режима с учётом чтения кадра из видеопамяти.
 
 Любимый рецепт, вид стакана и игровые результаты сохраняются в `soda.json` в папке данных программы.
 

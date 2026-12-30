@@ -90,7 +90,7 @@ function About({ locale }: { locale: Locale }) {
     </div>
     <div className="credits">
       © {new Date().getFullYear()} Gazyava Technologies LTD · <a href={repo + '/blob/main/LICENSE'} target="_blank" rel="noreferrer">AGPL-3.0-only</a>
-      <div lang="en">Gazeba Forever</div>
+      <div lang="en">GAZYAVA FOREVER</div>
     </div>
   </>
 }

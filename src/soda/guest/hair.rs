@@ -1,21 +1,12 @@
 //! Пробор, пряди и блики вдоль волокон в системе координат головы.
 use super::*;
 
-struct Fiber {
-    p: V,
-    normal: V,
-    tangent: V,
-    grain: f32,
-}
-struct Ribbon {
-    stride: usize,
-    fibers: Vec<Fiber>,
-}
+use super::surface::{Node3D, Tile, tiles};
 impl Pose {
     pub(super) fn hair(&self, sc: &mut Scene, hair: V) {
         let long = self.guest == 1;
-        static BOB: OnceLock<Vec<Ribbon>> = OnceLock::new();
-        static CROP: OnceLock<Vec<Ribbon>> = OnceLock::new();
+        static BOB: OnceLock<Vec<Tile>> = OnceLock::new();
+        static CROP: OnceLock<Vec<Tile>> = OnceLock::new();
         let style = if long { &BOB } else { &CROP };
         let angle = self.angle;
         let key = V(-0.49, 0.74, 0.46);
@@ -23,12 +14,12 @@ impl Pose {
         // Узкий блик зависит от направления волокон. На повороте камеры
         // он скользит поперёк пряди, не приклеиваясь к её вершинам.
         let shade = |sc: &Scene,
-                     &Fiber {
+                     &Node3D {
                          p,
-                         normal: n,
-                         tangent,
-                         grain,
-                     }: &Fiber| {
+                         n,
+                         uv: tangent,
+                         factor: grain,
+                     }: &Node3D| {
             let normal = n.lean(angle);
             let band = 1. / (1. + 48. * (tangent.dot(half) + 0.09).powi(2));
             let sun = normal.dot(key).max(0.);
@@ -40,50 +31,29 @@ impl Pose {
                 p.lean(angle),
                 (base + V(48., 34., 24.) * (band * band * sun)) * grain,
             )
+            .material(14, p)
         };
         // Стрижка не зависит от освещения и позы. Держим одну
         // сетку на персонажа, при повторном кадре меняем только свет и ракурс.
-        let mut line = [Vertex::default(); 181];
-        for ribbon in style.get_or_init(|| style_mesh(long)) {
-            for (j, row) in ribbon.fibers.chunks_exact(ribbon.stride).enumerate() {
-                let mut prev = Vertex::default();
-                let mut corner = prev;
-                for (i, f) in row.iter().enumerate() {
-                    let next = shade(sc, f);
-                    let top = line[i];
-                    if j > 0 && i > 0 {
-                        sc.tri(corner, top, next, 1.);
-                        sc.tri(corner, next, prev, 1.);
-                    }
-                    prev = next;
-                    corner = top;
-                    line[i] = next;
-                }
+        for tile in style.get_or_init(|| style_mesh(long)) {
+            if sc.visible(tile.center.lean(angle), tile.radius) {
+                tile.draw(sc, shade);
             }
         }
     }
 }
 
-fn style_mesh(long: bool) -> Vec<Ribbon> {
+fn style_mesh(long: bool) -> Vec<Tile> {
     let part = if long { 0.142 } else { -0.21 };
     let mut result = Vec::new();
-    let mut patch = |cols: usize, rows: usize, f: &dyn Fn(f32, f32) -> Fiber| {
-        let mut fibers = Vec::with_capacity((cols + 1) * (rows + 1));
-        for j in 0..=rows {
-            for i in 0..=cols {
-                fibers.push(f(i as f32 / cols as f32, j as f32 / rows as f32));
-            }
-        }
-        result.push(Ribbon {
-            stride: cols + 1,
-            fibers,
-        });
+    let mut patch = |cols: usize, rows: usize, f: &dyn Fn(f32, f32) -> Node3D| {
+        result.extend(tiles(cols, rows, f));
     };
-    let shade = |p, normal, tangent, grain| Fiber {
+    let shade = |p, normal, tangent, grain| Node3D {
         p,
-        normal,
-        tangent,
-        grain,
+        n: normal,
+        uv: tangent,
+        factor: grain,
     };
     // Основа непрерывна от макушки до затылка. У каре волосы ниже
     // уха идут практически вертикально, оставляя открытыми скулы.

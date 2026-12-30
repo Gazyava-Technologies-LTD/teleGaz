@@ -51,8 +51,9 @@ The [app manifest](Cargo.toml) and [adapter manifest](whisper/Cargo.toml) list t
 | ogg | [BSD-3-Clause](licenses/ogg-BSD-3-Clause.txt) |
 | zip | MIT |
 | embed-resource | [MIT](licenses/embed-resource-MIT.txt) |
-| raw-window-handle | MIT or Apache-2.0 or Zlib |
+| bytemuck, raw-window-handle | MIT or Apache-2.0 or Zlib |
 | [image 0.25.10](https://github.com/image-rs/image), [semver 1.0.28](https://github.com/dtolnay/semver), [time 0.3.55](https://github.com/time-rs/time) | MIT or Apache-2.0 |
+| wgpu, pollster | MIT or Apache-2.0 |
 | candle-core, candle-nn, candle-transformers, flate2, hex, opus-decoder, resvg, serde, serde_json, sha1, sha2, tempfile, ureq, windows-sys | MIT or Apache-2.0 |
 
 For the full dependency tree of a Windows build, run `cargo tree --locked --target x86_64-pc-windows-msvc` from the repository root.

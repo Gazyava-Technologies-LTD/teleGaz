@@ -647,7 +647,7 @@ impl<const ABOUT: bool> Render for Dialog<ABOUT> {
             .border_color(rgb(t.line))
             .when(ABOUT, |d| {
                 d.child(
-                    plain("Gazeba Forever")
+                    plain("GAZYAVA FOREVER")
                         .text_color(rgb(t.accent))
                         .font_weight(FontWeight::SEMIBOLD),
                 )
